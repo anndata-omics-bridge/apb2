@@ -8,35 +8,35 @@ annotation = parser.parse(parsed)
 result = annotation.annotate()
 ```
 
-The compiler owns generic delimited-source loading. The source-bound parser owns source
-interpretation, matching, and policy validation. A concrete `Annotation` is created only when it is
-valid for the supplied dataset, and therefore stores that `ParsedLevels` and its completed
-`AnnotationMatches`. Application cannot accidentally combine evidence from one dataset with
-another.
+The compiler accepts CSV, TSV or an in-memory Polars frame. It selects SDRF when it finds `source name` and `comment[data file]`. The SDRF parser checks for label-free rows, keys them by data file and accepts the extensionless data-file basename as an alias. Other sources use prolfquapp's single identifier column and optional `_alias` or `_aliases` columns.
 
-Parsing, matching, policy validation, and application remain separate internal functions and
-types. They are folded together only at the public construction boundary; matching is not hidden in
-a dataclass initializer.
+The source-bound parser reads the identifiers, matches them against the supplied `ParsedLevels` and validates the retention policy. It then returns an `Annotation` holding that result and its completed `AnnotationMatches`. Calling `annotate()` applies those matches. Parsing, matching, policy validation and application have separate implementations.
 
 ## Values and behavior
 
-`AnnotationTable`, `AnnotationCoverage`, `LevelAnnotationMatch`, `AnnotationMatches`, and
-`AnnotationResult` are frozen data values. They select no behavior. Runtime policies implement
-keep, complete-coverage, or selection behavior, while concrete source packages own their
-convention-specific diagnostic semantics.
+`AnnotationTable`, `AnnotationCoverage`, `LevelAnnotationMatch`, `AnnotationMatches` and `AnnotationResult` hold the data as frozen values. Policies decide which observations to retain. Each source module supplies its convention's diagnostics.
 
-prolfquapp validity depends on the configured application: keep accepts partial coverage, complete
-rejects it, and selection validates its Boolean fields before construction. Every policy rejects a
-level with zero matches because such an annotation is not an annotation for that dataset.
+- `unmatched="keep"` retains every observation and fills unmatched annotation fields with null
+- `unmatched="error"` requires every observation to match
+- `unmatched="drop"` keeps matched observations in their original order. With this policy, `include` can name a Boolean column with a value for every matched observation. The selection keeps rows where that column is true
+
+Every policy requires at least one match at each level. Selection filters `obs`, `obsm` and both axes of `obsp`, and renumbers the retained `obs_pos` values in each long layer. Feature axes, the result hierarchy, collection annotation tables, feature relations and `export_uns` are preserved. Coverage describes matching before selection.
+
+## Matching
+
+Parser V2 saves the rule's `sample_annotation.matching` at `apb.parse.provenance.sample_annotation_matching` in the level part. Annotation builds a matcher per level from that declaration and defaults to exact matching. Optional `mass_spec_basename` normalization strips directories and recognized mass-spec suffixes from comparison keys. The original keys remain in the result. Colliding normalized identifiers, incompatible key lengths and annotation columns that would overwrite existing `obs` columns raise errors.
+
+Fuzzy matching reserves exact pairs first. It compares the remaining identifiers with Python's `SequenceMatcher(autojunk=False)` over lowercase alphanumeric tokens joined by spaces. Each candidate row takes its best score across its identifiers. A fuzzy pair must be the best match in both directions, meet `cutoff` and lead each runner-up by at least `margin`. A missing runner-up has score zero. The matcher keeps up to `near_miss_limit` candidates for each unmatched observation. [Matching implementation](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/annotation/matching/core.py)
 
 ## Dependency direction
 
 ```text
 apb2/
-├── api.py                     AnnotationCompiler, AnnotationError, SdrfSource
+├── api.py                     AnnotationCompiler, AnnotationError, AnnotationResult, SdrfSource
 ├── cli/annotation.py          `apb2 annotate`: result I/O + orchestration
 └── annotation/
     ├── compiler.py            generic delimited-source composition
+    ├── contracts.py           Annotation and AnnotationParser protocols
     ├── prolfquapp.py           source-bound parser + bound annotation
     ├── sdrf.py                 SDRF source view, source-bound parser + bound annotation
     ├── source/                 CSV/TSV decoding
@@ -45,21 +45,15 @@ apb2/
     └── data/                   innermost values and errors
 ```
 
-Modules directly in `annotation/` compose children. The child packages import only the innermost
-data package. Annotation computation depends on the `ParsedLevels` value model but never on result
-I/O, Pydantic rule documents, pandas, AnnData, or MuData. `cli/annotation.py` is the outer adapter
-that reads and writes physical results.
+Modules directly in `annotation/` compose child packages, which share the values in `data/`. Annotation computation uses the parser's `ParsedLevels` model. The CLI adapter reads stored results and writes the annotated result through the public result I/O functions.
 
-External packages use `apb2.api.AnnotationCompiler` like any other caller; apb-proteobench compiles its module samples as a prolfquapp table with `unmatched="error"`. `SdrfSource.read(path)` gives them SDRF header lookup and data-file basenames without a second SDRF reader.
-
-The optional rule declaration `sample_annotation.matching` is a Pydantic storage schema. Parser V2
-projects its exact/fuzzy mode and optional key normalization into JSON-compatible level provenance.
-Annotation matching constructs its runtime matcher from that persisted value and never imports the
-vendor-rule package. Normalization changes comparison keys only; collision checks and diagnostic
-evidence remain owned by matching.
+External packages use `apb2.api.AnnotationCompiler`. For example, apb-proteobench compiles its module samples as a prolfquapp table with `unmatched="error"`. `SdrfSource.read(path)` exposes SDRF header lookup and data-file basenames.
 
 ## Storage behavior
 
-Annotation follows the [APB metadata specification](metadata_specification.md#producers). It adds columns to each level's `obs`, records one source descriptor and configuration in `ParsedLevels.metadata[tool]["provenance"]["annotation"]`, and records coverage, corrections and bounded mismatch evidence in `ParsedLevel.metadata[tool]["result"]["annotation"]`, with its summary in `ParsedLevel.metadata[tool]["summary"]`. The tool key identifies the convention; there is no parallel `metadata["annotation"]` namespace or repeated convention alias.
+Annotation adds columns to each level's `obs` and writes records under the convention key, `sdrf` or `prolfquapp`. [APB metadata specification](metadata_specification.md#producers)
 
-Parse provenance remains in each owner's `uns`. Result writers project the tool namespaces into the owning root or level part; the parts are never merged. Recording annotation preserves unrelated operations in the same tool namespace; no backend-specific or tool-name-specific annotation implementation exists.
+- The root record sets `schema_version` to the string `"4"`. Its `provenance.annotation.source` is null for an in-memory frame. For a file it contains `role` (`"sample_annotation"`), `file_name` (basename), `size_bytes`, `sha256`, `compression` and `format`. SDRF also records `provenance.annotation.columns` as `{header, column}` pairs for the added fields
+- The level record writes the coverage counts, mismatch examples, near misses, fuzzy corrections and added column names to `result.annotation`. Its `summary` reports `annotation_only_rows`, `quantification_only_samples` and `fuzzy_corrections`
+
+Each application replaces the convention's root `provenance.annotation` and the level's `result` and `summary` entries. Parse provenance stays in its own namespace.

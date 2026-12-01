@@ -30,8 +30,8 @@ A rule document and the standard reader handle everything listed here. A prepara
 - Modification maps to UniMod, with unknown tokens kept, dropped or rejected
 - Rows with a missing or empty-text final key component are dropped
 - Two raw keys mapping to one final key raise an error
-- A feature's repeated rows in a var column: first nonblank value (`keep_first`, disagreements reported), the smallest or largest number (`min`, `max`), or the row another column ranks best (`keep_best`), selected before the feature table and the layers are built, so both come from that row
-- Columns and layers that hold one value or none are not created; the parse record lists them ([conversion](conversion.md#uninformative-columns-and-layers))
+- A feature's repeated rows in a var column (`per_feature`): first nonblank value (`first`, disagreements reported), the smallest or largest number (`min`, `max`), or the value of the row the level's `rank_rows` ranks best (`best_row`), selected before the feature table and the layers are built, so both come from that row
+- Columns and layers with no filled cell, or with one value in every cell, are not created; one with a value and empty cells is kept; the parse record lists the dropped ones ([conversion](conversion.md#uninformative-columns-and-layers))
 
 ## Measurements
 

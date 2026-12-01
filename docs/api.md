@@ -27,7 +27,7 @@ The initial categories are `DDA` and `DIA`; a rule can belong to both. Each vari
 from apb2.api import FIXED_COLUMNS, VAR_ROLES
 ```
 
-`FIXED_COLUMNS` names the columns APB2 writes under the same name for every vendor: `ProForma_peptide`, `ProForma_peptidoform`, `ProForma_peptidoform_unlocalized`, `ProForma_ion`, `ProForma_fragment`, `apb_Decoy` and `apb_Contaminant`. Which of them a level carries depends on its rule. `VAR_ROLES` is the set of roles a rule may give a var column (`fasta_accessions`, `gene_assignment`, `protein_assignment`). apb-catalog's `apb` set gives each of them a kind and checks that none lacks one.
+`FIXED_COLUMNS` names the columns APB2 writes under the same name for every vendor: `ProForma_peptide`, `ProForma_peptidoform`, `ProForma_peptidoform_unlocalized`, `ProForma_ion`, `ProForma_fragment`, `apb_Decoy` and `apb_Contaminant`. Which of them a level carries depends on its rule. `VAR_ROLES` is the set of roles a rule may give a var column (`fasta_accessions`, `gene_assignment`, `protein_assignment`). apb-catalog's `apb_alpha` set catalogs these columns: each of its entries names a fixed column, or the column a rule marks with the role its kind names.
 
 ## Convert vendor results
 
@@ -121,7 +121,7 @@ annotation each time.
 example, when complete coverage was requested but cannot be met. `annotate()` uses the stored
 matches and does not recompute them, and returns an `AnnotationResult`: the annotated `parsed` and one coverage report per level.
 
-`AnnotationCompiler(unmatched="keep" | "error" | "drop", include=None)` decides what happens to observations without an annotation row: keep them with null metadata, raise, or drop them; `include` names a Boolean annotation column that further selects observations and requires `"drop"`. A prolfquapp table is keyed by its one column matching `^raw`, `^file`, `^run`, `^channel` or `^Relative`, with optional `<key>_aliases` list values; every other column becomes an obs column. All tables and matching evidence are Polars-backed values. Failures raise `AnnotationError`.
+`AnnotationCompiler(unmatched="keep" | "error" | "drop", include=None)` decides what happens to observations without an annotation row: keep them with null metadata, raise, or drop them; `include` names a Boolean annotation column that further selects observations and requires `"drop"`. A prolfquapp table is keyed by its one column matching `^raw`, `^file`, `^run`, `^channel` or `^Relative`, ignoring case, with optional `<key>_alias` or `<key>_aliases` list values; every other column becomes an obs column. All tables and matching evidence are Polars-backed values. Failures raise `AnnotationError`.
 
 `SdrfSource.read(path)` reads an SDRF for tools that need its columns beyond annotation. `SdrfSource.columns(header)` returns every occurrence of a repeated header in file order, and `data_file_basenames()` supplies the run names vendor tables usually report.
 
@@ -137,7 +137,7 @@ write_parsed_levels(parsed, Path("results.duckdb"))
 print(sidecar_path(Path("results.duckdb")))  # results.duckdb.apb.json
 ```
 
-The suffix selects the format: `.h5ad`, `.h5mu`, `.parquet` or `.duckdb`. `write_parsed_levels()` also publishes an adjacent compact `<artifact>.apb.json` representation, which `sidecar_path(artifact)` names. Converting between formats is `write_parsed_levels(read_parsed_levels(source), target)`; the CLI command `apb2 reformat` does the same. `read_parsed_levels(source, level)` reads one level alone, with every annotation table and the feature relations whose every end it read; a level the result lacks raises `ResultIOError` naming the levels it has. Readers never hold a whole matrix: h5 files are read element by element and each matrix in slabs of feature columns, Parquet and DuckDB layers in batches of rows, and only stored cells are kept. A number layer's NaN read from an h5 file is a missing cell, since h5 stores a missing cell as NaN; `wide()` of such a layer shows null there. An `.h5mu` prefixes each modality's var names with its level (`pfi:`, `prt:`); `write_parsed_levels(parsed, target, var_name_prefix=False)` keeps them as written, the index named after a single String key. `ParsedLevel.export_uns` and `ParsedLevels.export_uns`, empty for parsed results and set through `ParsedLevel.build(..., export_uns=...)`, are written as they are into the file's top-level `uns`, for consumers that read their own keys there.
+The suffix selects the format: `.h5ad`, `.h5mu`, `.parquet` or `.duckdb`. `write_parsed_levels()` also publishes an adjacent compact `<artifact>.apb.json` representation, which `sidecar_path(artifact)` names. Converting between formats is `write_parsed_levels(read_parsed_levels(source), target)`; the CLI command `apb2 reformat` does the same. `read_parsed_levels(source, level)` reads one level alone, with every annotation table and the feature relations whose every end it read; a level the result lacks raises `ResultIOError` naming the levels it has. Readers never hold a whole matrix: h5 files are read element by element and each matrix in slabs of feature columns, Parquet and DuckDB layers in batches of rows, and only stored cells are kept. A number layer's NaN read from an h5 file is a missing cell, since h5 stores a missing cell as NaN; `wide()` of such a layer shows null there. An `.h5mu` prefixes each modality's var names with its level (`pfi:`, `prt:`); `write_parsed_levels(parsed, target, var_name_prefix=False)` keeps them as written, the index named after a single String key. `ParsedLevel.export_uns` and `ParsedLevels.export_uns`, empty for parsed results and set through `ParsedLevel.build(..., export_uns=...)` and the `ParsedLevels(..., export_uns=...)` constructor, are written as they are into the file's top-level `uns`, for consumers that read their own keys there.
 
 `UnsJsonCodec` writes and reads one `uns["apb"]` namespace of an h5ad or h5mu file: `encode(metadata, storage)` returns the namespace, storing as JSON text each value AnnData cannot hold exactly; `storage(namespace)` parses its storage descriptor and `decode(namespace, descriptor)` restores the metadata. APB2's h5 writers and readers use it; see [metadata specification](metadata_specification.md).
 
@@ -232,9 +232,9 @@ Parsing never writes: `parse()` returns `ParsedLevels`, and only `write_parsed_l
 Parsing and result I/O therefore meet at `ParsedLevel`/`ParsedLevels`; neither computation nor the
 result model imitates an AnnData container.
 
-For compiler construction, rule-schema details, algorithms, and dependency boundaries, consult the
-complete [converter architecture](architecture_converter.md). Nothing from that specification has
-been moved into this user reference.
+For compiler construction, algorithms and dependency boundaries, see the
+[converter architecture](architecture_converter.md); for the rule schema, see
+[How rules-driven conversion works](rule-based.md).
 
 ## Level hierarchies
 

@@ -152,6 +152,6 @@ artifact* for the mechanics). The user decides when it is done.
 
 ## Related
 
-Complements a separate **talking-to-humans** skill (planned — fgcz/skills PR #23) that calibrates *how* a single
+Complements the **talking-to-humans** skill, which calibrates *how* a single
 reply is phrased. This skill governs the *shape of the conversation*; talking-to-humans the *shape of each message*
 inside it.

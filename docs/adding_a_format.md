@@ -10,7 +10,7 @@ A single-table format needs no Python. Debug the rule with `--rule-config` first
 4. Update the test inventory; commit a sample
 5. Parameter parser: only for a new grammar
 6. Add rows to [Supported software and formats](supported_software.md)
-7. Add apb-catalog variants
+7. Update apb-catalog
 8. Run `make format`, which lays out the rule file, then `make check` and the routine corpus
 
 Worked example: synthetic ToyQuant, two versions. Files and commands ran as shown; log lines shortened.
@@ -241,34 +241,15 @@ vendor=toyquant software_version=2.1
 - [supported_software.md](supported_software.md): one row per document in both tables
 - [rule-coverage.md](rule-coverage.md): hand-written; only for a new schema capability
 
-## 7. Add apb-catalog variants
+## 7. Update apb-catalog
 
-Every set under [apb-catalog's `data/sources/`](https://github.com/anndata-omics-bridge/apb-catalog/tree/main/src/apb_catalog/data/sources) needs the vendor, even with nothing relevant:
+apb-catalog's CSV tables under `src/apb_catalog/data/` list the software versions APB2 has a rule for (`versions.csv`). apb-catalog installs `../apb2`; until it is updated, its `make check` fails `test_versions_match_apb2s_packaged_rules`.
 
-```json title="src/apb_catalog/data/sources/<set>/toyquant.json"
-{
-  "catalogue_id": "toyquant",
-  "catalogue_version": "0.1-draft",
-  "software_name": "ToyQuant",
-  "variants": [
-    {"rule": "toyquant/v1/rules.json", "level": "protein", "software_version_pattern": "^1\\."},
-    {"rule": "toyquant/v2/rules.json", "level": "protein", "software_version_pattern": "^2\\."}
-  ],
-  "entries": []
-}
-```
-
-- Variant: `software_name` + `software_version_pattern` + `level`, each equal to the rule's
-- `entries`: only fields the set's consumer reads ([Maintaining](https://anndata-omics-bridge.github.io/apb-catalog/maintaining/))
-- `docs/sets.md`: a `none relevant` row per set
-- apb-catalog installs `../apb2`; a missing set fails its `make check`:
-
-```text
-FAILED tests/test_source.py::test_every_packaged_rule_level_is_reviewed[identification_confidence]
-E   Extra items in the left set:
-E   ('ToyQuant', '^2\\.', 'protein')
-E   ('ToyQuant', '^1\\.', 'protein')
-```
+- New version pattern: give it a short label in `VERSION_LABELS` in apb-catalog's `scripts/versions.py`
+- `make versions`: rewrites `versions.csv` from APB2's packaged rules
+- New vendor: name APB2's columns for it in `apb_alpha` (`catalog.csv`) only where an application reads them; other sets need no rows
+- `make docs-tables`: regenerates the Sets page
+- Details: [Maintaining](https://anndata-omics-bridge.github.io/apb-catalog/maintaining/)
 
 ## 8. Verify
 

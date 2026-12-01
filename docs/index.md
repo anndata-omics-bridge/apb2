@@ -2,7 +2,7 @@
 
 APB2 (anndata proteomics bridge) is a [rules-driven framework](rule-based.md) for converting
 [outputs from proteomics software](supported_software.md#packaged-vendor-table-rules) into AnnData
-or MuData. It supports peptidoform-ion, peptidoform, peptide, protein, and peptidoform-fragment quantification levels and
+or MuData. It supports peptidoform-ion, peptidoform, peptide, protein, gene, and peptidoform-fragment quantification levels and
 can also store the parsed data in Parquet or DuckDB.
 
 “Rules-driven” means that declarative rule documents describe each vendor table: which columns
@@ -176,7 +176,7 @@ The [complete Python API reference](api.md) documents result values, helper func
 | AnnData | `.h5ad` | exactly one | configured numeric/factor matrix projection |
 | MuData | `.h5mu` | one or more | configured matrix projection per modality |
 | APB2 Parquet dataset | `.parquet` directory | one or more | exact Polars values and schemas |
-| DuckDB | `.duckdb` file | one or more | exact Polars values and schemas |
+| DuckDB | `.duckdb` file | one or more | exact Polars values and schemas; needs `apb2[duckdb]` |
 
 Conversion does not perform sample annotation, FASTA annotation, protein inference, or ProteoBench
 scoring. Run those operations explicitly after conversion.

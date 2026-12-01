@@ -2,7 +2,7 @@
 
 `apb2 convert` reads one supported vendor table or a directory of vendor-result tables, selects or loads its rules, parses one or more quantification levels, and writes the selected APB2 storage format.
 
-Use `pip install 'apb2[excel]'` for MSAngel and ProlineStudio workbooks, including workbooks saved with a `.txt` suffix.
+Use `pip install 'apb2[excel]'` for MSAngel and ProlineStudio workbooks, including workbooks saved with a `.txt` suffix, and `pip install 'apb2[duckdb]'` for `--format duckdb`.
 
 ## Packaged rules
 
@@ -27,7 +27,10 @@ APB2 appends `.h5ad` to the output basename. `LEVEL` is one of:
 - `peptidoform`
 - `peptide`
 - `protein`
+- `gene` (DIA-NN)
 - `peptidoform_fragment`
+
+Repeat `--params` for a tool that writes two parameter files: MetaMorpheus (TOML settings and version text) and quantms (versions YAML and Nextflow params JSON).
 
 The [support matrix](supported_software.md#quantification-levels-by-rule) shows which packaged rule documents currently produce each level.
 
@@ -73,7 +76,7 @@ apb2 convert maxquant-results --params mqpar.xml --output results/maxquant
 apb2 convert maxquant-results peptide --params mqpar.xml --output results/peptides
 ```
 
-MaxQuant accepts any nonempty subset of its four exports. Evidence becomes ions keyed by `Raw_file`, retaining `Experiment` and `Fraction` as metadata. When proteinGroups.txt is present, the evidence preparation gives each row its protein group, the referenced group that holds the leading razor protein, as `Protein_IDs`, the name and values of the protein level's key; with evidence alone, `Protein_IDs` is evidence's own `Proteins`. The other exports are joined through their shared evidence-ID references, kept wide, and decomposed into peptidoform, peptide and protein levels with `Experiment` observations. With proteinGroups.txt, each peptide's `Protein_IDs` is the group it joins, the one holding its leading razor protein; with peptides.txt alone, it is `Leading_Razor_Protein`. No evidence rows enter that join. Omitting `LEVEL` produces only supplied levels; explicitly requesting an unavailable level fails before writing.
+MaxQuant accepts any nonempty subset of its four exports. Evidence becomes ions keyed by `Raw_file`, retaining `Experiment` and `Fraction` as metadata. When proteinGroups.txt is present, the evidence preparation gives each row its protein group, the referenced group that holds the leading razor protein, as `Protein_IDs`, the name and values of the protein level's key; with evidence alone, `Protein_IDs` is evidence's own `Proteins`. The other exports are joined through their shared evidence-ID references, kept wide, and decomposed into peptidoform, peptide and protein levels with `Experiment` observations. With proteinGroups.txt, each peptide's `Protein_IDs` is the group it joins, the one holding its leading razor protein; with peptides.txt alone, it is `Leading_razor_protein`. No evidence rows enter that join. Omitting `LEVEL` produces only supplied levels; explicitly requesting an unavailable level fails before writing.
 
 AlphaDIA matrix and precursor metadata are one directory input:
 
@@ -82,7 +85,7 @@ apb2 convert alphadia-results peptidoform_ion \
     --params parameters.txt --software alphadia --output results/peptidoform_ion
 ```
 
-AlphaDIA 1.12 joins matrix values with precursor metadata; it never substitutes secondary intensities. Ambiguous roles, missing required inputs and conflicting identities fail before writing. Preparation runs once per selected table group and records its duration and estimated frame size in that group's `input_preparation` provenance; each file it read, with its rows and header, appears in the root `input_files`. Direct evidence has no preparation provenance. DIA-NN is unchanged.
+AlphaDIA 1.12 joins matrix values with precursor metadata; it never substitutes secondary intensities. Ambiguous roles, missing required inputs and conflicting identities fail before writing. Preparation runs once per selected table group and records its duration and estimated frame size in that group's `input_preparation` provenance; each file it read, with its rows and header, appears in the root `input_files`. Direct evidence has no preparation provenance.
 
 ## Explicit rule document
 

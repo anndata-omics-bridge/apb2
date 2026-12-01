@@ -180,7 +180,7 @@ class ParseRuleCompiler:
         software: str | None = None,
         checks: ValidationChecks = "standard",
     ) -> Self:
-        """Compile a caller's schema-0.10 rule file instead of a detected packaged one.
+        """Compile a caller's schema-0.11 rule file instead of a detected packaged one.
 
         ``requested_levels`` defaults to every level the rule declares. A parameter file, or
         the files of a tool that writes two, adds search-parameter evidence and the detected
