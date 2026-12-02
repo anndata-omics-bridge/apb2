@@ -55,12 +55,8 @@
               {"name": "mods", "source": "mods"},
               {"name": "mod_sites", "source": "mod_sites"},
               {"name": "genes", "source": "genes"},
-              {
-                "name": "proteins",
-                "source": "proteins",
-                "roles": ["protein_assignment", "fasta_accessions"]
-              },
-              {"name": "pg", "source": "pg"},
+              {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
+              {"name": "pg", "source": "pg", "roles": ["protein_assignment"]},
               {"name": "pg_master", "source": "pg_master"},
               {"name": "decoy", "source": "decoy", "type": "boolean"},
               {"name": "channel", "source": "channel", "required": false},

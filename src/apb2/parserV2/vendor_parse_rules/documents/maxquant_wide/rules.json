@@ -230,7 +230,7 @@
                 "name": "Proteins",
                 "source": "Proteins",
                 "required": true,
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["fasta_accessions"]
               },
               {"name": "Protein_Groups", "source": "Protein Groups"},
               {"name": "Mass", "source": "Mass", "type": "number"},

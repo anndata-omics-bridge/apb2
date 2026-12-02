@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-02
+
+- **Breaking**, rule roles: `protein_assignment` marks only the protein group the engine's protein inference assigned. Sage `proteins`, FragPipe ion `Protein`, PEAKS `Accession`, i2MassChroQ `proteins`, pb_custom `Proteins` and MaxQuant peptidoform `Proteins` list matched proteins and keep `fasta_accessions` alone; AlphaDIA 1.12's group is `pg`, not `proteins`
+
 ## 2026-11-23, release 0.1.4
 
 - Install `apb2[duckdb]` for DuckDB results and `apb2[excel]` for MSAngel or ProlineStudio workbooks. APB2 loads these backends on demand. HDF5 and Parquet stay available in the base install.

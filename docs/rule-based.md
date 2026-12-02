@@ -350,7 +350,7 @@ Roles identify what a column or layer measures. APB2 uses the two protein roles 
 | `var` | `fasta_accessions`, `gene_assignment`, `protein_assignment` |
 | `layer` | `abundance` |
 
-A var role identifies one logical column. `gene_assignment` names a level's gene group, such as DIA-NN's `Genes`, so an ion or protein can link to its gene. APB2 writes protein lists for `protein_assignment` and `fasta_accessions` with semicolons. Both `A, B` and `A,B` become `A;B`. A column with `"separator": ":"`, as in PEAKS, also splits on colons. Several layers can share the abundance role, including raw, normalized, MS1, MS2, LFQ, iBAQ and peak-area measurements.
+A var role identifies one logical column. `protein_assignment` names the protein group the engine's protein inference assigned the feature to, such as DIA-NN's `Protein.Group`; `fasta_accessions` names the FASTA proteins the feature maps to. A column listing only the proteins a peptide maps to, as Sage's `proteins`, FragPipe's ion table or PEAKS write, is `fasta_accessions` alone: the level has no protein group. `gene_assignment` names a level's gene group, such as DIA-NN's `Genes`, so an ion or protein can link to its gene. APB2 writes protein lists for `protein_assignment` and `fasta_accessions` with semicolons. Both `A, B` and `A,B` become `A;B`. A column with `"separator": ":"`, as in PEAKS, also splits on colons. Several layers can share the abundance role, including raw, normalized, MS1, MS2, LFQ, iBAQ and peak-area measurements.
 
 `measurements.primary_layer` makes its source required and selects the layer that AnnData stores as `X`. Other measurement layers keep their own structural and semantic roles.
 

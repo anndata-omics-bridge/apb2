@@ -28,11 +28,7 @@
         "columns": {
           "var": [
             {"name": "peptide", "source": "peptide"},
-            {
-              "name": "proteins",
-              "source": "proteins",
-              "roles": ["protein_assignment", "fasta_accessions"]
-            },
+            {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
             {"name": "q_value", "source": "q_value", "type": "number"},
             {"name": "score", "source": "score", "type": "number"},
             {"name": "spectral_angle", "source": "spectral_angle", "type": "number"},

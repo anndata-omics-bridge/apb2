@@ -33,11 +33,7 @@
           "columns": {
             "var": [
               {"name": "Sequence", "source": "Sequence"},
-              {
-                "name": "Proteins",
-                "source": "Proteins",
-                "roles": ["protein_assignment", "fasta_accessions"]
-              },
+              {"name": "Proteins", "source": "Proteins", "roles": ["fasta_accessions"]},
               {"name": "Charge", "source": "Charge", "type": "integer"},
               {"name": "ProForma_peptidoform", "source": "Modified sequence"},
               {"name": "apb_Decoy", "how": "unmarked"},

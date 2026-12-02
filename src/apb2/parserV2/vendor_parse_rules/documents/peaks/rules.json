@@ -67,7 +67,7 @@
                 "name": "Accession",
                 "source": "Accession",
                 "type": "string",
-                "roles": ["protein_assignment", "fasta_accessions"],
+                "roles": ["fasta_accessions"],
                 "separator": ":"
               },
               {"name": "apb_Decoy", "how": "unmarked"},

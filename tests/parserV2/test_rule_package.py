@@ -559,6 +559,9 @@ def test_msangel_measurements_canonicalize_the_dda_run_prefix(level: Quantificat
         ),
         pytest.param("alphadia/v2", "protein", "pg_name", "pg_name", id="alphadia-v2-protein"),
         pytest.param(
+            "alphadia/v1_12", "peptidoform_ion", "pg", "proteins", id="alphadia-v1_12-ion"
+        ),
+        pytest.param(
             "maxquant_wide", "peptidoform_ion", "Protein_IDs", "Proteins", id="maxquant-wide-ion"
         ),
         pytest.param(
@@ -592,6 +595,37 @@ def test_protein_assignment_names_the_group_not_its_accessions(
         "protein_assignment": protein_assignment,
         "fasta_accessions": fasta_accessions,
     }
+
+
+@pytest.mark.parametrize(
+    ("document_key", "level", "combine_charge_states", "fasta_accessions"),
+    [
+        pytest.param("sage", "peptidoform_ion", False, "proteins", id="sage-ion"),
+        pytest.param("sage", "peptidoform", True, "proteins", id="sage-peptidoform"),
+        pytest.param("fragpipe", "peptidoform_ion", None, "Protein", id="fragpipe-ion"),
+        pytest.param("peaks", "peptidoform_ion", None, "Accession", id="peaks-ion"),
+        pytest.param("i2masschroq", "peptidoform_ion", None, "proteins", id="i2masschroq-ion"),
+        pytest.param("pb_custom", "peptidoform_ion", None, "Proteins", id="pb-custom-ion"),
+        pytest.param(
+            "maxquant_wide", "peptidoform", None, "Proteins", id="maxquant-wide-peptidoform"
+        ),
+    ],
+)
+def test_matched_proteins_without_an_engine_group_assign_none(
+    document_key: str,
+    level: QuantificationLevel,
+    combine_charge_states: bool | None,
+    fasta_accessions: str,
+) -> None:
+    """A column listing the proteins a peptide maps to is no protein group the engine assigned."""
+    pair = next(candidate for candidate in document_pairs() if candidate.key == document_key)
+    document = load_rule_document(pair.parser_v2_path)
+    evidence = SearchParameterEvidence(
+        acquisition_method="unknown", combine_charge_states=combine_charge_states
+    )
+    roles = ParseRuleFacade(document, level, evidence).working_parameters.column_roles
+
+    assert roles == {"fasta_accessions": fasta_accessions}
 
 
 def test_alphadia_v1_10_genes_are_both_assignment_and_fasta_identifiers() -> None:

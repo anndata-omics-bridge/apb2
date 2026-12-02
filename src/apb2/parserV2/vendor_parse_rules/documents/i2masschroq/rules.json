@@ -32,11 +32,7 @@
               {"name": "sequence", "source": "sequence"},
               {"name": "ProForma_peptidoform", "source": "ProForma"},
               {"name": "charge", "source": "charge", "type": "integer"},
-              {
-                "name": "proteins",
-                "source": "proteins",
-                "roles": ["protein_assignment", "fasta_accessions"]
-              },
+              {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
               {"name": "apb_Decoy", "how": "unmarked"},
               {"name": "apb_Contaminant", "how": "unmarked"},
               {"name": "ProForma_peptide", "inputs": ["sequence"], "how": "stripped_sequence"},

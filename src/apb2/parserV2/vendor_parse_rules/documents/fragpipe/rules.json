@@ -53,7 +53,7 @@
                 "inputs": ["Protein", "Mapped_Proteins"],
                 "how": "join_nonempty",
                 "separator": ";",
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["fasta_accessions"]
               },
               {"name": "Mapped_Proteins", "source": "Mapped Proteins"},
               {"name": "Protein_ID", "source": "Protein ID"},
