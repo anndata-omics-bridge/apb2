@@ -2,6 +2,8 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23151445.svg)](https://doi.org/10.5281/zenodo.23151445)
 [![PyPI](https://img.shields.io/pypi/v/apb2.svg)](https://pypi.org/project/apb2/)
+[![Quality](https://github.com/anndata-omics-bridge/apb2/actions/workflows/quality.yml/badge.svg)](https://github.com/anndata-omics-bridge/apb2/actions/workflows/quality.yml)
+[![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 
 APB2 is a [rules-driven framework](https://anndata-omics-bridge.github.io/apb2/rule-based/) for converting outputs from proteomics
 software into AnnData or MuData. It supports peptidoform-ion, peptidoform, peptide, protein, gene, and peptidoform-fragment
@@ -45,6 +47,26 @@ pip install 'apb2[duckdb,excel]'
 ```
 
 To install only the `apb2` command, use `uv tool install apb2`.
+
+## Statement of need
+
+Each proteomics quantification tool writes its results in its own tables. Column names, wide or long layout, the levels reported (fragment, precursor, peptide, protein) and modification syntax differ between tools and change between versions of the same tool. Every downstream analysis package therefore maintains its own readers, and each reader covers a few tools and versions.
+
+APB2 replaces those readers with one parser and one rule document per vendor table. The result has the same layout for every tool: one AnnData per quantification level, with samples as observations and features as variables, peptidoforms in ProForma notation, and the search settings read from the tool's parameter file. Supporting a new tool or version means writing or editing a rule document, which a proteomics analyst can review without reading parser code.
+
+APB2 is for developers of analysis and benchmarking software who need many tools' outputs in one form, and for analysts who want to bring results from several tools into the [scverse](https://scverse.org/) ecosystem. It was built for ProteoBench and prolfquapp, which both read the outputs of many tools.
+
+## Related packages
+
+Other Python packages read some of these tables:
+
+- [alphabase](https://github.com/MannLabs/alphabase) `psm_reader`: PSM and precursor tables from AlphaDIA, AlphaPept, DIA-NN, MaxQuant, MSFragger, pFind, Sage and Spectronaut into one pandas table for the AlphaX tools, with a column mapping and a reader class per tool
+- [psm_utils](https://github.com/compomics/psm_utils): identification results from many search engines into a list of peptide-spectrum matches; no quantification matrices
+- [msmu](https://github.com/bertis-informatics/msmu): Sage, DIA-NN, MaxQuant and FragPipe output into MuData with a reader per tool, followed by its own summarization, normalization and statistics
+- [ProteoPy](https://github.com/UKHD-NP/proteopy): DIA-NN, MaxQuant and generic tables into AnnData, followed by its own analysis
+- [pyteomics](https://github.com/levitsky/pyteomics): standard formats such as mzML, mzIdentML, pepXML and mzTab, not tool-specific quantification tables
+
+APB2 differs in three ways. Support for a tool is declared in a rule document rather than coded. It converts every level a tool's tables report, from fragment to gene, together with the tool's search settings, and never derives one level from another. It only converts, so normalization, aggregation and statistics stay with the packages above; [apb-export](https://github.com/anndata-omics-bridge/apb-export) writes APB2 results as input for msmu, ProteoPy, alphapepttools, prolfqua, MSstats, Perseus and QFeatures.
 
 ## Motivation and origin
 
@@ -95,7 +117,7 @@ apb2 convert DATA LEVEL --rule-config RULES_JSON [--params PARAMETER_FILE] \
   [--software VENDOR] [--output BASENAME]
 ```
 
-`LEVEL` is one of `peptidoform_ion`, `peptidoform`, `peptide`, `protein`, `gene` (DIA-NN), or `peptidoform_fragment`. Repeat `--params` for a tool that writes two parameter files: MetaMorpheus (TOML settings and version text) and quantms (versions YAML and Nextflow params JSON). MaxQuant accepts any nonempty subset of evidence, modification-specific peptide, peptide and protein-group exports. Evidence stays out of the higher-level join and takes its protein group from proteinGroups.txt when present; an omitted level converts every available level. `--format` selects `hdf5`, `parquet`, or `duckdb`. HDF5 uses `.h5ad` with an explicit level and `.h5mu` otherwise. Complete one-to-one observation aliases are aligned; fractionated or unmapped resolutions produce separate outputs such as `result.raw_file.h5mu` and `result.experiment.h5mu`. See [output naming](https://anndata-omics-bridge.github.io/apb2/conversion/#output-naming). `--strict` makes an effectively empty layer a conversion error instead of leaving it out with a finding in the parse record. `--timings-output PATH` optionally writes a separate versioned JSON file containing internal compile, read, parse and write durations plus per-level read/parse durations; it does not enter the APB result or its scientific representation. The command performs conversion only; FASTA annotation and protein inference are outside Parser V2.
+`LEVEL` is one of `peptidoform_ion`, `peptidoform`, `peptide`, `protein`, `gene` (DIA-NN), or `peptidoform_fragment`. Repeat `--params` for a tool that writes two parameter files: MetaMorpheus (TOML settings and version text) and quantms (versions YAML and Nextflow params JSON). MaxQuant accepts any nonempty subset of evidence, modification-specific peptide, peptide and protein-group exports. Evidence stays out of the higher-level join and takes its protein group from proteinGroups.txt when present; an omitted level converts every available level. `--format` selects `hdf5`, `parquet`, or `duckdb`. HDF5 uses `.h5ad` with an explicit level and `.h5mu` otherwise. Complete one-to-one observation aliases are aligned; fractionated or unmapped resolutions produce separate outputs such as `result.raw_file.h5mu` and `result.experiment.h5mu`. See [output naming](https://anndata-omics-bridge.github.io/apb2/conversion/#output-naming). `--strict` makes an effectively empty layer a conversion error instead of leaving it out with a finding in the parse record. `--timings-output PATH` optionally writes a separate versioned JSON file containing internal compile, read, parse and write durations plus per-level read/parse durations; it does not enter the APB result or its scientific representation. The command performs conversion only; FASTA annotation and protein inference are not part of it.
 
 ### Reformat a parsed result
 
@@ -140,8 +162,7 @@ conversion, annotation, result values, and errors.
 
 ## Architecture
 
-The CLI delegates conversion to Parser V2 and annotation to the independent annotation facade.
-The controlling designs and dependency boundaries are documented in
+Conversion and sample annotation are separate parts of APB2. Their designs and dependency boundaries are documented in
 [`docs/architecture_converter.md`](https://anndata-omics-bridge.github.io/apb2/architecture_converter/) and
 [`docs/architecture_annotation.md`](https://anndata-omics-bridge.github.io/apb2/architecture_annotation/).
 
@@ -169,3 +190,9 @@ The result-representation schema, for the `.apb.json` sidecar, is regenerated th
 ```bash
 uv run python -c 'from apb2.parserV2.parse_quant.io.representation_schema import write_representation_schema; write_representation_schema()'
 ```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report problems, add a vendor format and open a pull request. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Citation
+
+If you use APB2, cite the release you used. Every release is archived on Zenodo under [10.5281/zenodo.23151445](https://doi.org/10.5281/zenodo.23151445), and [CITATION.cff](CITATION.cff) holds the citation metadata that GitHub's "Cite this repository" button formats.

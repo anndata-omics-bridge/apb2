@@ -15,6 +15,7 @@ theme:
 
 nav:
   - Home: index.md
+  - Quickstart: quickstart.md
   - Supported software and formats: supported_software.md
   - Guides:
       - How rules-driven conversion works: rule-based.md
