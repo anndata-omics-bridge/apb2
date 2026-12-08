@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import stat
 from pathlib import Path
 from typing import Literal
 
@@ -180,9 +182,9 @@ def test_convert_writes_optional_separate_timing_file(tmp_path: Path) -> None:
     rule_config = tmp_path / "rules.json"
     rule_config.write_text(json.dumps(_DOCUMENT), encoding="utf-8")
     timings = tmp_path / "converted.timings.json"
-
-    assert (
-        convert(
+    previous = os.umask(0o022)
+    try:
+        status = convert(
             report,
             "peptidoform_ion",
             ConvertCliOptions(
@@ -191,9 +193,11 @@ def test_convert_writes_optional_separate_timing_file(tmp_path: Path) -> None:
                 timings_output=timings,
             ),
         )
-        == 0
-    )
+    finally:
+        os.umask(previous)
 
+    assert status == 0
+    assert stat.S_IMODE(timings.stat().st_mode) == 0o644
     document = json.loads(timings.read_text(encoding="utf-8"))
     assert document["format"] == "apb-tool-timings"
     assert document["format_version"] == 1

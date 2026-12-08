@@ -1,5 +1,9 @@
 # Changes
 
+## 2026-12-08
+
+- The `.apb.json` sidecar and the `--timings-output` file get the mode `open()` gives under the umask instead of `mkstemp`'s owner-only `0600`, so a file server running as another user reads them
+
 ## 2026-12-02
 
 - **Breaking**, rule roles: `protein_assignment` marks only the protein group the engine's protein inference assigned. Sage `proteins`, FragPipe ion `Protein`, PEAKS `Accession`, i2MassChroQ `proteins`, pb_custom `Proteins` and MaxQuant peptidoform `Proteins` list matched proteins and keep `fasta_accessions` alone; AlphaDIA 1.12's group is `pg`, not `proteins`

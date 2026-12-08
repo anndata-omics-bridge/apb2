@@ -279,6 +279,7 @@ def write_conversion_timings(timings: ConversionTimings, target: Path) -> Path:
     temporary = Path(temporary_name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), _new_file_mode())
             json.dump(document, handle, ensure_ascii=False, allow_nan=False, indent=2)
             handle.write("\n")
             handle.flush()
@@ -289,3 +290,14 @@ def write_conversion_timings(timings: ConversionTimings, target: Path) -> Path:
     finally:
         temporary.unlink(missing_ok=True)
     return target
+
+
+def _new_file_mode() -> int:
+    """The mode ``open()`` gives a new file under the process umask, e.g. 0o644 under 022.
+
+    ``mkstemp`` creates its file owner-only; published outputs get this mode instead, so a file
+    server running as another user can read them.
+    """
+    umask = os.umask(0)
+    os.umask(umask)
+    return 0o666 & ~umask

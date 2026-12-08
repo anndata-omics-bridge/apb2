@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -432,6 +433,18 @@ def test_sidecar_publication_replaces_atomically_and_preserves_artifact(tmp_path
     assert document["artifact"]["name"] == artifact.name
     assert artifact.read_bytes() == b"valid artifact"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_sidecar_gets_the_mode_open_gives_a_new_file(tmp_path: Path) -> None:
+    artifact = tmp_path / "result.h5mu"
+    artifact.write_bytes(b"valid artifact")
+    previous = os.umask(0o022)
+    try:
+        written = write_result_representation(_parsed(), artifact)
+    finally:
+        os.umask(previous)
+
+    assert stat.S_IMODE(written.stat().st_mode) == 0o644
 
 
 def test_public_result_writer_always_emits_the_adjacent_sidecar(tmp_path: Path) -> None:
