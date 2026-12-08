@@ -55,7 +55,6 @@ from apb2.parserV2.parse_quant.parameters.axis import (
     AxisColumnSelection,
     AxisKeyPlan,
     AxisSourcePlan,
-    FeatureDuplicates,
     FeatureRanking,
 )
 from apb2.parserV2.parse_quant.parameters.measurements import (
@@ -201,15 +200,22 @@ class SourcePlanResolver:
         obs_source, obs, obs_json = self._resolve_axis(
             working.obs, present, self._obs_synthesized(), numbers
         )
-        var_modes = self._var_duplicates(working.var, var_source)
-        read = self._read_plan(evidence, obs_source, var_source, layers, var_modes)
+        resolutions = self._var_resolutions(working.var, var_source, present)
+        read = self._read_plan(evidence, obs_source, var_source, layers, resolutions)
         self._require_aggregatable(evidence, read, layers)
         var_values = tuple(
-            feature_value_policy(source, mode, numbers) for source, mode in var_modes.items()
+            feature_value_policy(selection, numbers)
+            for selection in resolutions
+            if selection.duplicates != "every_row"
         )
-        rows = row_selection(var_source.keys.raw_key_columns, var_modes, numbers)
+        every_row_values = tuple(
+            feature_value_policy(selection, numbers)
+            for selection in resolutions
+            if selection.duplicates == "every_row"
+        )
+        rows = row_selection(var_source.keys.raw_key_columns, resolutions, numbers)
         decomposer, decomposition_json = self._decomposition(
-            layers, obs_source, var_source, var_values, rows, present, numbers
+            layers, obs_source, var_source, (var_values, every_row_values), rows, present, numbers
         )
         validator = LayerContractValidator(
             primary_layer_name=working.measurements.primary_layer_name,
@@ -228,7 +234,9 @@ class SourcePlanResolver:
                 "var": var_json,
                 "duplicate_mode": working.measurements.duplicate_mode,
                 "duplicate_ranking": working.measurements.duplicate_ranking,
-                "var_duplicates": var_modes,
+                "var_duplicates": {
+                    selection.resolved: selection.duplicates for selection in resolutions
+                },
                 "layer_values": [
                     {"layer_name": layer.name, "value": layer.value} for layer in layers.retained
                 ],
@@ -273,16 +281,30 @@ class SourcePlanResolver:
             return self._configuration.obs.final_key_columns
         return ()
 
-    @staticmethod
-    def _var_duplicates(
-        declaration: WorkingAxisConfiguration, var: AxisSourcePlan
-    ) -> dict[str, FeatureDuplicates]:
-        """The duplicate mode of each var payload source, in payload order."""
-        modes: dict[str, FeatureDuplicates] = {
-            selection.source: selection.duplicates
-            for selection in (*declaration.optional_selections, *declaration.required_selections)
-        }
-        return {source: modes[source] for source in var.payload_sources}
+    def _var_resolutions(
+        self, declaration: WorkingAxisConfiguration, var: AxisSourcePlan, present: frozenset[str]
+    ) -> tuple[AxisColumnSelection, ...]:
+        """One selection per raw var column, in payload order: each payload source's own
+        resolution, and its ``every_row`` list where one is declared."""
+        by_column: dict[str, AxisColumnSelection] = {}
+        for selection in (*declaration.optional_selections, *declaration.required_selections):
+            by_column.setdefault(selection.resolved, selection)
+        clashing = sorted(
+            column
+            for column, selection in by_column.items()
+            if column != selection.source and column in present
+        )
+        if clashing:
+            raise IncompatibleSourceError(
+                f"{self._label()} carries column(s) {clashing}, the names of its every_row lists"
+            )
+        payload = var.payload_sources
+        return tuple(
+            selection
+            for source in payload
+            for selection in by_column.values()
+            if selection.source == source
+        )
 
     def _accounted(self, var: AxisSourcePlan) -> frozenset[str]:
         """Names a permissive wide layer pattern must not mistake for a sample column."""
@@ -521,7 +543,7 @@ class SourcePlanResolver:
         obs: AxisSourcePlan,
         var: AxisSourcePlan,
         layers: _ResolvedLayers,
-        var_modes: Mapping[str, FeatureDuplicates],
+        resolutions: Sequence[AxisColumnSelection],
     ) -> LevelReadPlan:
         """Project exactly this level's transitive source closure, and decide every dtype.
 
@@ -536,7 +558,7 @@ class SourcePlanResolver:
         Key and payload text is read as ``pl.Categorical``: a run path repeated on every row
         costs four bytes there. Packed and layer columns stay text, and so do the sources of
         var columns resolved by number (``min``, ``max``, ``keep_best``) and their ranking
-        columns, because those cast every row.
+        columns, because those cast every row, and of ``every_row`` lists, which split it.
         """
         lexical = frozenset(
             {
@@ -552,9 +574,16 @@ class SourcePlanResolver:
         reduced = self._reduced_sources(layers)
         ranked = {
             column
-            for source, mode in var_modes.items()
-            if mode != "keep_first"
-            for column in (source, *((mode.by,) if isinstance(mode, FeatureRanking) else ()))
+            for selection in resolutions
+            if selection.duplicates != "keep_first"
+            for column in (
+                selection.source,
+                *(
+                    (selection.duplicates.by,)
+                    if isinstance(selection.duplicates, FeatureRanking)
+                    else ()
+                ),
+            )
         }
         keyed = (
             lexical
@@ -622,21 +651,30 @@ class SourcePlanResolver:
         layers: _ResolvedLayers,
         obs: AxisSourcePlan,
         var: AxisSourcePlan,
-        var_values: tuple[FeatureValuePolicy, ...],
+        values: tuple[tuple[FeatureValuePolicy, ...], tuple[FeatureValuePolicy, ...]],
         rows: RowSelection,
         present: frozenset[str],
         numbers: NumericTextFormat,
     ) -> tuple[SourceDecomposer, dict[str, object]]:
-        """Construct the physical-shape strategy and record its source decisions."""
+        """Construct the physical-shape strategy and record its source decisions.
+
+        ``values`` are the var columns' policies on the selected rows, then the ``every_row``
+        lists, read from all rows.
+        """
         layout = self._configuration.source_layout
         primary = self._configuration.measurements.primary_layer_name
+        var_values, every_row_values = values
         if isinstance(layout, WideSourceLayout):
-            return WideSourceDecomposer(primary, layers.wide_plans, obs, var, var_values, rows), {
+            return WideSourceDecomposer(
+                primary, layers.wide_plans, obs, var, var_values, rows, every_row_values
+            ), {
                 "kind": "wide",
                 "primary_layer_name": primary,
                 "layer_plans": layers.wide_plans,
             }
-        long = LongSourceDecomposer(primary, layers.long_sources, obs, var, var_values, rows)
+        long = LongSourceDecomposer(
+            primary, layers.long_sources, obs, var, var_values, rows, every_row_values
+        )
         long_json: dict[str, object] = {
             "kind": "long",
             "primary_layer_name": primary,
@@ -817,7 +855,7 @@ class SourcePlanResolver:
             selections=tuple(
                 SelectedAxisColumn(
                     s.name,
-                    s.source,
+                    s.resolved,
                     make_axis_coercer(s.logical_type, numbers, s.separator),
                     s.missing_tokens,
                 )

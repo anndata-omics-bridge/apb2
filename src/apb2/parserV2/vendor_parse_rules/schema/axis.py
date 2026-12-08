@@ -246,8 +246,11 @@ class SourcedVarColumn(SourcedColumn):
     keeps the first nonblank value and reports features whose rows disagree. ``min`` and
     ``max`` keep the smallest or largest number, for a tool that writes a placeholder into some
     of a feature's rows, such as DIA-NN's protein-group q-value of 1.0. ``best_row`` takes the
-    value from the row the level's ``rank_rows`` keeps. An observation has no repeated rows to
-    resolve, so obs columns carry no ``per_feature``.
+    value from the row the level's ``rank_rows`` keeps. ``every_row`` lists the protein-list
+    members of all the feature's rows, those ``rank_rows`` drops included, such as every protein
+    set a shared peptide is listed under; it may read a vendor column another entry resolves
+    otherwise. An observation has no repeated rows to resolve, so obs columns carry no
+    ``per_feature``.
     """
 
     per_feature: PerFeature
@@ -255,10 +258,20 @@ class SourcedVarColumn(SourcedColumn):
     missing_tokens: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _extremes_are_numbers(self) -> SourcedVarColumn:
+    def _resolution_fits_column(self) -> SourcedVarColumn:
         mode = self.per_feature
         if mode in {"min", "max"} and self.type not in {"number", "integer"}:
             raise ValueError(f"{self.name}: per_feature {mode!r} needs a numeric column")
+        if mode == "every_row":
+            if self.type != "string":
+                raise ValueError(f"{self.name}: per_feature 'every_row' lists text members")
+            if self.missing_tokens:
+                raise ValueError(f"{self.name}: per_feature 'every_row' takes no missing_tokens")
+            if "protein_assignment" in self.roles:
+                raise ValueError(
+                    f"{self.name}: protein_assignment names one assigned group, "
+                    "never every row's proteins"
+                )
         if any(not token.strip() for token in self.missing_tokens):
             raise ValueError("missing_tokens declares blank text, which is already missing")
         return self

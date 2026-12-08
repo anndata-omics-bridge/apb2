@@ -108,7 +108,14 @@ class FeatureValuePolicy(Protocol):
     """
 
     @property
-    def source(self) -> str: ...
+    def source(self) -> str:
+        """The vendor column the values come from."""
+        ...
+
+    @property
+    def column(self) -> str:
+        """The raw var column the resolved value is written to."""
+        ...
 
     def value(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr: ...
 

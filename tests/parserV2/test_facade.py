@@ -1166,6 +1166,52 @@ def test_keep_best_takes_a_column_from_the_row_another_column_ranks_best() -> No
     assert result["var_disagreements"] == {}
 
 
+def test_one_vendor_column_gives_the_best_set_and_lists_every_set() -> None:
+    """``samesets`` resolves twice: its best-ranked set, and every set as a protein list."""
+    document = synthetic.long_document(
+        obs_select={"sample": "Sample"},
+        var_select={
+            "Feature": "Feature",
+            "Sameset": "samesets",
+            "All_Sets": "samesets",
+            "Set_Score": "score",
+        },
+        var_types={"Set_Score": "number"},
+        computed=[
+            {"name": "Sameset", "per_feature": "best_row"},
+            {"name": "All_Sets", "per_feature": "every_row", "roles": ["fasta_accessions"]},
+            {"name": "Set_Score", "per_feature": "max"},
+        ],
+        var_keys=["Feature"],
+        rank_rows={"by": "Set_Score", "best": "highest"},
+    )
+    strategy = synthetic.facade(document).resolve_source(
+        delimited(("Sample", "Feature", "samesets", "score", "Quantity"))
+    )
+    frame = pl.DataFrame(
+        {
+            "Sample": ["A", "A", "B", "B"],
+            "Feature": ["P1", "P1", "P1", "P1"],
+            "samesets": ["FLNB", "FLNA", "FLNB", "FLNA"],
+            "score": ["4894.2", "6585.4", "4894.2", "6585.4"],
+            "Quantity": ["1", "2", "3", "4"],
+        }
+    )
+
+    parsed = parse_table(strategy, LevelSourceTable(frame=frame))
+
+    assert snapshot(strategy)["var_duplicates"] == {
+        "samesets": {"by": "score", "highest": True},
+        "samesets@every_row": "every_row",
+        "score": "max",
+    }
+    assert parsed.var.frame.select("Sameset", "All_Sets").rows() == [("FLNA", "FLNB;FLNA")]
+    assert parsed.layers["Quantity"].wide().rows() == [(2.0, 4.0)], "the best set's rows"
+    result = parsed.uns["result"]
+    assert isinstance(result, dict)
+    assert result["var_disagreements"] == {}
+
+
 def test_a_feature_column_ranking_selects_the_rows_of_the_feature_table_and_the_layers() -> None:
     """P1 is listed under two protein sets per run; the set, score and quantity share a row."""
     document = synthetic.long_document(

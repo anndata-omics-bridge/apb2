@@ -765,10 +765,56 @@ def _ranked_by(by: str, ranking: list[dict[str, Any]]) -> MutatePayload:
     )
 
 
+def _appending(*columns: dict[str, Any]) -> MutatePayload:
+    """Append ``columns`` to the level's var columns."""
+
+    def mutate(payload: dict[str, Any]) -> None:
+        payload["tables"][0]["levels"]["peptidoform_ion"]["columns"]["var"].extend(columns)
+
+    return mutate
+
+
+def _every_row(name: str, source: str, **fields: object) -> dict[str, Any]:
+    """An ``every_row`` protein list read from ``source``."""
+    return {
+        "name": name,
+        "source": source,
+        "per_feature": "every_row",
+        "roles": ["fasta_accessions"],
+        **fields,
+    }
+
+
+def _joined(name: str, inputs: list[str], role: str) -> dict[str, Any]:
+    """A computed protein list joining ``inputs``, carrying ``role``."""
+    return {
+        "name": name,
+        "inputs": inputs,
+        "how": "join_nonempty",
+        "separator": ";",
+        "roles": [role],
+    }
+
+
 def test_the_reference_payload_is_valid_so_every_rejection_below_is_the_change(
     tmp_path: Path,
 ) -> None:
     _declared(_document_payload(), tmp_path)
+
+
+def test_one_vendor_column_keeps_its_best_row_and_lists_every_row(tmp_path: Path) -> None:
+    """A protein set's accessions: the best-ranked set and, beside it, every set listed."""
+    payload = _document_payload()
+    _with_ranking(
+        {"by": "score", "best": "highest"},
+        [
+            {"name": "score", "source": "Score", "type": "number"},
+            {"name": "set", "source": "Set", "per_feature": "best_row"},
+            _every_row("all_sets", "Set"),
+        ],
+    )(payload)
+
+    _declared(payload, tmp_path)
 
 
 def test_source_prefix_names_the_joined_table_of_each_source(tmp_path: Path) -> None:
@@ -1580,6 +1626,63 @@ def test_factor_layers_do_not_acquire_a_numeric_type() -> None:
                     "required numeric",
                 ),
             ]
+        ),
+        *(
+            pytest.param(_appending(*columns), match, id=f"every-row-{label}")
+            for label, columns, match in [
+                (
+                    "on-number",
+                    [{"name": "n", "source": "N", "type": "number", "per_feature": "every_row"}],
+                    "lists text members",
+                ),
+                (
+                    "missing-tokens",
+                    [_every_row("all", "Set", missing_tokens=["NA"])],
+                    "takes no missing_tokens",
+                ),
+                (
+                    "protein-assignment",
+                    [
+                        {
+                            "name": "all",
+                            "source": "Set",
+                            "per_feature": "every_row",
+                            "roles": ["protein_assignment"],
+                        }
+                    ],
+                    "never every row's proteins",
+                ),
+                (
+                    "no-protein-list",
+                    [{"name": "all", "source": "Set", "per_feature": "every_row"}],
+                    "carries fasta_accessions",
+                ),
+                (
+                    "into-protein-assignment",
+                    [
+                        {"name": "all", "source": "Set", "per_feature": "every_row"},
+                        {"name": "other", "source": "Other"},
+                        _joined("group", ["all", "other"], "protein_assignment"),
+                    ],
+                    "never feeds protein_assignment",
+                ),
+                (
+                    "twice",
+                    [
+                        {"name": "all", "source": "Set", "per_feature": "every_row"},
+                        {"name": "again", "source": "Set", "per_feature": "every_row"},
+                        _joined("proteins", ["all", "again"], "fasta_accessions"),
+                    ],
+                    "more than one every_row column",
+                ),
+            ]
+        ),
+        pytest.param(
+            lambda payload: payload["tables"][0]["levels"]["peptidoform_ion"]["columns"]["var"][
+                0
+            ].update({"per_feature": "every_row"}),
+            "resolve no repeated rows",
+            id="every-row-on-key",
         ),
         pytest.param(
             lambda payload: payload["tables"][0]["base"]["measurements"]["layers"][0].update(

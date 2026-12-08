@@ -30,6 +30,7 @@ from dataclasses import dataclass, replace
 
 import polars as pl
 
+from apb2.parserV2.parse_quant.axis_columns import ProteinListAxisCoercer
 from apb2.parserV2.parse_quant.data.errors import ConversionError
 from apb2.parserV2.parse_quant.data.layer_columns import OBS_POS, VALUE, VAR_POS
 from apb2.parserV2.parse_quant.data.raw import LongLayer
@@ -210,6 +211,10 @@ class FirstFeatureValue:
 
     source: str
 
+    @property
+    def column(self) -> str:
+        return self.source
+
     def value(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
         present = ~absent(pl.col(self.source), schema[self.source])
         return pl.col(self.source).filter(present).first()
@@ -230,6 +235,10 @@ class ExtremeFeatureValue:
     source: str
     largest: bool
     notation: NumericTextFormat
+
+    @property
+    def column(self) -> str:
+        return self.source
 
     def value(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
         number = _rank(self.source, schema, self.notation)
@@ -257,6 +266,10 @@ class RankedFeatureValue:
     highest: bool
     notation: NumericTextFormat
 
+    @property
+    def column(self) -> str:
+        return self.source
+
     def value(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
         rank = _rank(self.by, schema, self.notation)
         return (
@@ -264,6 +277,35 @@ class RankedFeatureValue:
             .sort_by(rank, descending=self.highest, nulls_last=True, maintain_order=True)
             .first()
         )
+
+    def disagrees(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
+        return pl.lit(value=False)
+
+
+@dataclass(frozen=True, slots=True)
+class EveryRowFeatureValue:
+    """The protein-list members of all a feature's rows, distinct, in file order, ``;``-joined.
+
+    For a feature repeated once per protein set, such as a shared peptide: every set it is
+    listed under, those ``rank_rows`` drops included. Listing every value is what was declared,
+    so rows never disagree.
+    """
+
+    source: str
+    column: str
+    lists: ProteinListAxisCoercer
+
+    def value(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
+        members = (
+            self.lists.separated(pl.col(self.source).cast(pl.String))
+            .str.split(";")
+            .explode(empty_as_null=True)
+            .str.strip_chars()
+        )
+        present = members.filter(members.is_not_null() & (members != "")).unique(
+            maintain_order=True
+        )
+        return pl.when(present.len() > 0).then(present.str.join(";")).otherwise(None)
 
     def disagrees(self, schema: Mapping[str, pl.DataType], /) -> pl.Expr:
         return pl.lit(value=False)

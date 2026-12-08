@@ -290,8 +290,8 @@ def _check_column_group(keys: list[str], group: ColumnGroup, owner: RoleOwner) -
 def _check_per_feature(
     keys: list[str], var: Sequence[VarEntry], rank_rows: RankRows | None
 ) -> None:
-    """Only payload columns resolve repeated rows, each vendor column one way, and
-    ``best_row`` columns exactly when the level ranks its rows."""
+    """Only payload columns resolve repeated rows, each vendor column one way besides one
+    ``every_row`` list, and ``best_row`` columns exactly when the level ranks its rows."""
     sourced = [entry for entry in var if isinstance(entry, SourcedVarColumn)]
     declared = [entry.name for entry in sourced if entry.per_feature != "first"]
     keyed = [name for name in declared if name in keys]
@@ -299,11 +299,14 @@ def _check_per_feature(
         raise ValueError(f"axis.var_keys identify a feature and resolve no repeated rows: {keyed}")
     resolutions: dict[str, PerFeature] = {}
     for entry in sourced:
+        if entry.per_feature == "every_row":
+            continue
         if resolutions.setdefault(entry.source, entry.per_feature) != entry.per_feature:
             raise ValueError(
                 f"vendor source {entry.source!r} resolves repeated rows both as "
                 f"{resolutions[entry.source]!r} and as {entry.per_feature!r}"
             )
+    _check_every_row(var, [entry for entry in sourced if entry.per_feature == "every_row"])
     best_rows = [entry.name for entry in sourced if entry.per_feature == "best_row"]
     if best_rows and rank_rows is None:
         raise ValueError(f"per_feature 'best_row' needs the level's rank_rows: {best_rows}")
@@ -312,15 +315,40 @@ def _check_per_feature(
     if not best_rows:
         raise ValueError("rank_rows ranks rows for best_row columns, and no column is best_row")
     ranking = {entry.name: entry for entry in sourced}.get(rank_rows.by)
-    if ranking is None or rank_rows.by in keys or ranking.per_feature == "best_row":
+    if ranking is None or rank_rows.by in keys or ranking.per_feature in {"best_row", "every_row"}:
         raise ValueError(
             f"rank_rows ranks by {rank_rows.by!r}, which must be a sourced var column, "
-            "neither a key nor a best_row column"
+            "neither a key nor a best_row or every_row column"
         )
     if ranking.type not in {"number", "integer"} or not ranking.required:
         raise ValueError(
             f"rank_rows ranks by {rank_rows.by!r}, which must be a required numeric column"
         )
+
+
+def _check_every_row(var: Sequence[VarEntry], listed: Sequence[SourcedVarColumn]) -> None:
+    """An ``every_row`` list is a protein list: one per vendor column, read as
+    ``fasta_accessions`` itself or through a computed column, never into
+    ``protein_assignment``."""
+    sources = [entry.source for entry in listed]
+    repeated = sorted({source for source in sources if sources.count(source) > 1})
+    if repeated:
+        raise ValueError(f"vendor sources listed by more than one every_row column: {repeated}")
+    computed = [entry for entry in var if not isinstance(entry, SourcedVarColumn)]
+    for entry in listed:
+        readers = [column for column in computed if entry.name in column.inputs]
+        if any("protein_assignment" in column.roles for column in readers):
+            raise ValueError(
+                f"{entry.name}: an every_row list never feeds protein_assignment, "
+                "which names one assigned group"
+            )
+        if "fasta_accessions" not in entry.roles and not any(
+            "fasta_accessions" in column.roles for column in readers
+        ):
+            raise ValueError(
+                f"{entry.name}: per_feature 'every_row' lists proteins, so it carries "
+                "fasta_accessions or feeds a computed column that does"
+            )
 
 
 def _check_role_owners(owner: RoleOwner, roles: Iterable[SemanticRole]) -> None:

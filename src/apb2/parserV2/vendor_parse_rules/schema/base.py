@@ -14,7 +14,7 @@ type SchemaVersion = Literal["0.11"]
 type QuantificationLevel = str
 type AxisColumnType = Literal["string", "integer", "number", "boolean"]
 type DuplicateMode = Literal["error", "same", "sum", "keep_best"]
-type PerFeature = Literal["first", "min", "max", "best_row"]
+type PerFeature = Literal["first", "min", "max", "best_row", "every_row"]
 type TokenPosition = Literal[
     "before_residue", "after_residue", "n_term", "c_term", "embedded", "unknown"
 ]

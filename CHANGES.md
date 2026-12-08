@@ -2,6 +2,8 @@
 
 ## 2026-12-08
 
+- **Breaking**, MSAngel rules 7 and ProlineStudio rules 5: the ion's `Proteins` (`fasta_accessions`) lists the accessions of every protein set the ion sheet lists it under, not of the best-ranked set only; `GSELQNYFTK/2`, under `P61221|ABCE1_HUMAN` and `Q03195|RLI1_YEAST`, lists both. `protein_assignment` stays `samesets_accessions` of the best-ranked set. New var columns `all_samesets_accessions` and `all_subsets_accessions`
+- Rule schema: `per_feature` takes `every_row`, the protein-list members of all a feature's rows, those `rank_rows` drops included. It may read a vendor column another entry resolves otherwise; it carries or feeds `fasta_accessions` and never `protein_assignment`. The plan snapshot names its raw column `<source>@every_row`
 - The `.apb.json` sidecar and the `--timings-output` file get the mode `open()` gives under the umask instead of `mkstemp`'s owner-only `0600`, so a file server running as another user reads them
 
 ## 2026-12-02

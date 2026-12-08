@@ -14,8 +14,12 @@ from typing import Literal
 type AxisLogicalType = Literal["string", "integer", "number", "boolean", "protein_list"]
 """The logical type a declared axis column is coerced to on its small axis frame."""
 
-type FeatureDuplicateMode = Literal["keep_first", "min", "max"]
+type FeatureDuplicateMode = Literal["keep_first", "min", "max", "every_row"]
 """How a var column resolves the values a feature's repeated rows give it."""
+
+EVERY_ROW_SUFFIX = "@every_row"
+"""Appended to a vendor column's name for the raw var column holding its ``every_row`` list,
+so the same vendor column can also resolve another way."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +61,11 @@ class AxisColumnSelection:
     Selections of one name, each with a version, read one column the vendor spells
     differently across versions; a source picks the one whose ``source`` it carries.
     """
+
+    @property
+    def resolved(self) -> str:
+        """The raw var column holding this selection's value once repeated rows resolve."""
+        return self.source + EVERY_ROW_SUFFIX if self.duplicates == "every_row" else self.source
 
 
 # ---------------------------------------------------------------------------- axis identity

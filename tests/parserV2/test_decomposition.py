@@ -13,6 +13,7 @@ import polars as pl
 import pytest
 
 from apb2.parserV2.parse_quant import decomposition as decomposition_module
+from apb2.parserV2.parse_quant.axis_columns import ProteinListAxisCoercer
 from apb2.parserV2.parse_quant.data.layer_columns import ObservationGrid, observation_labels
 from apb2.parserV2.parse_quant.data.raw import (
     DISAGREEING_VALUES,
@@ -25,12 +26,14 @@ from apb2.parserV2.parse_quant.data.raw import (
     RawLevel,
 )
 from apb2.parserV2.parse_quant.decomposition import (
+    BestRankedRows,
     DelimitedFragmentSourceDecomposer,
     LongSourceDecomposer,
     WideSourceDecomposer,
     _FragmentKeys,  # pyright: ignore[reportPrivateUsage]
 )
 from apb2.parserV2.parse_quant.duplicates import (
+    EveryRowFeatureValue,
     ExtremeFeatureValue,
     FirstFeatureValue,
     KeepBestDuplicate,
@@ -279,6 +282,90 @@ def test_ranked_columns_come_from_the_best_scoring_row_whatever_the_row_order() 
         {"Ion": "I2", "Sameset": "P2", "Subset": "P3", "Score": "10"},
     ]
     assert raw.var.disagreements == {}, "a declared ranking is no disagreement"
+
+
+_DOT = NumericTextFormat(decimal_mark=".", thousands_marks=())
+
+
+def _shared_sets() -> tuple[BestRankedRows, tuple[RankedFeatureValue, ExtremeFeatureValue]]:
+    """Rank a feature's rows by ``Score``; ``Sameset`` is the best set, ``Score`` its score."""
+    return BestRankedRows(("Ion",), ("Sameset",), "Score", highest=True, notation=_DOT), (
+        RankedFeatureValue("Sameset", "Score", highest=True, notation=_DOT),
+        ExtremeFeatureValue("Score", largest=True, notation=_DOT),
+    )
+
+
+_LISTED = (EveryRowFeatureValue("Sameset", "Sameset@every_row", ProteinListAxisCoercer()),)
+
+
+def test_every_row_lists_the_sets_of_rows_the_ranking_drops() -> None:
+    """A shared peptide in every run: the layers keep its best set, the list names every set.
+
+    Members are split at ``,`` too, repeats across runs collapse, file order stays, and a
+    feature without a member has none.
+    """
+    table = LevelSourceTable(
+        frame=pl.DataFrame(
+            {
+                "run": ["A", "A", "A", "B", "B", "B", "A"],
+                "Ion": ["I1", "I1", "I1", "I1", "I1", "I1", "I2"],
+                "Sameset": ["FLNB", "FLNA", "FLNC, FLNA", "FLNB", "FLNA", "FLNC, FLNA", " "],
+                "Score": ["1", "3", "2", "1", "3", "2", "5"],
+                "intensity": [1.0, 3.0, 2.0, 1.5, 3.5, 2.5, 5.0],
+            }
+        )
+    )
+    rows, values = _shared_sets()
+
+    raw = LongSourceDecomposer(
+        obs=axis(("run",)),
+        var=axis(("Ion",), ("Sameset", "Score")),
+        var_values=values,
+        rows=rows,
+        every_row_values=_LISTED,
+        primary_layer_name="Intensity",
+        layer_sources=(LongRawLayerSource(name="Intensity", source_column="intensity"),),
+    ).decompose(table)
+
+    assert raw.var.frame.row(0, named=True) == {
+        "Ion": "I1",
+        "Sameset": "FLNA",
+        "Score": "3",
+        "Sameset@every_row": "FLNB;FLNA;FLNC",
+    }
+    assert raw.var.frame.get_column("Sameset@every_row").to_list() == ["FLNB;FLNA;FLNC", None]
+    assert cells_of(raw, "Intensity") == [("I1", "A", 3.0), ("I1", "B", 3.5), ("I2", "A", 5.0)]
+    assert raw.var.disagreements == {}, "a declared list is no disagreement"
+
+
+def test_a_wide_table_lists_every_row_beside_its_best_row() -> None:
+    table = LevelSourceTable(
+        pl.DataFrame(
+            {
+                "Ion": ["I1", "I1", "I2"],
+                "Sameset": ["P4", "P2", "P1"],
+                "Score": ["30", "80", "120"],
+                "A": [190, 190, 90],
+            }
+        )
+    )
+    rows, values = _shared_sets()
+
+    raw = WideSourceDecomposer(
+        primary_layer_name="Intensity",
+        layer_plans=(WideRawLayerPlan("Intensity", (WideRawLayerSource("A", "A"),)),),
+        obs=axis(("sample",)),
+        var=axis(("Ion",), ("Sameset", "Score")),
+        var_values=values,
+        rows=rows,
+        every_row_values=_LISTED,
+    ).decompose(table)
+
+    assert raw.var.frame.select("Ion", "Sameset", "Sameset@every_row").rows() == [
+        ("I1", "P2", "P4;P2"),
+        ("I2", "P1", "P1"),
+    ]
+    assert raw.layers[0].rows.height == 2, "one cell per feature, from its best row"
 
 
 def test_a_missing_raw_key_component_is_an_identity_of_its_own() -> None:

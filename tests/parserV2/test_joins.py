@@ -309,6 +309,40 @@ def test_an_msangel_workbook_converts_the_levels_its_sheets_carry(
     assert [selection.level for selection in detection.levels] == levels
 
 
+@pytest.mark.parametrize("software", ["msangel", "prolinestudio"])
+def test_a_shared_ion_lists_every_protein_set_and_keeps_the_best_as_its_group(
+    tmp_path: Path, software: str
+) -> None:
+    """PEPTIDE/3 is listed under set FOUR (score 30) and set TWO (80.25, subset THREE).
+
+    Its group, ``protein_assignment``, is the best-ranked set; its proteins,
+    ``fasta_accessions``, are every set's.
+    """
+    cells = msangel_sheets()[0] if software == "msangel" else prolinestudio_ions()
+    path = proline_workbook(tmp_path / "input_file.txt", cells)
+    document = load_rule_document(RULES / f"{software}/rules.json")
+    (selected,) = select_document_levels(
+        document,
+        SingleFile(path),
+        ("peptidoform_ion",),
+        KnownParameters(UNKNOWN_SEARCH_PARAMETERS),
+    )
+    facade = ParseRuleFacade(document, "peptidoform_ion", UNKNOWN_SEARCH_PARAMETERS)
+
+    ion = (
+        ParserCollection((selected.source.parser(facade, "standard"),), {})
+        .parse()
+        .levels["peptidoform_ion"]
+    )
+
+    var = ion.var.frame.select("sequence", "samesets_accessions", "Proteins")
+    assert var.rows() == [
+        ("ACDMK", "sp|P1|ONE", "sp|P1|ONE"),
+        ("PEPTIDE", "sp|P2|TWO", "sp|P4|FOUR;sp|P2|TWO;sp|P3|THREE"),
+    ]
+    assert facade.working_parameters.column_roles["protein_assignment"] == "samesets_accessions"
+
+
 def test_maxquant_higher_join_fanout_preserves_original_cells(tmp_path: Path) -> None:
     tables = maxquant_tables()
     del tables["evidence"]

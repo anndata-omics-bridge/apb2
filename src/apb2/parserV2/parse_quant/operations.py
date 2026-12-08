@@ -12,7 +12,7 @@ independent parameters leaf. The parser itself consumes only the bound runtime c
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import polars as pl
@@ -41,6 +41,7 @@ from apb2.parserV2.parse_quant.decomposition import BestRankedRows, EveryRow
 from apb2.parserV2.parse_quant.duplicates import (
     AggregateNumericDuplicates,
     ErrorOnDuplicates,
+    EveryRowFeatureValue,
     ExtremeFeatureValue,
     FirstFeatureValue,
     KeepBestDuplicate,
@@ -55,7 +56,6 @@ from apb2.parserV2.parse_quant.modifications import (
 from apb2.parserV2.parse_quant.parameters.axis import (
     AxisColumnSelection,
     AxisLogicalType,
-    FeatureDuplicates,
     FeatureRanking,
 )
 from apb2.parserV2.parse_quant.parameters.level import JsonValue, QuantificationLevel
@@ -187,25 +187,34 @@ def duplicate_policy(measurements: WorkingMeasurements) -> DuplicatePolicy | Kee
 
 
 def feature_value_policy(
-    source: str, mode: FeatureDuplicates, numbers: NumericTextFormat
+    selection: AxisColumnSelection, numbers: NumericTextFormat
 ) -> FeatureValuePolicy:
     """Construct the resolution one var column's duplicate mode names."""
+    source, mode = selection.source, selection.duplicates
     if isinstance(mode, FeatureRanking):
         return RankedFeatureValue(source, mode.by, highest=mode.highest, notation=numbers)
     if mode == "keep_first":
         return FirstFeatureValue(source)
+    if mode == "every_row":
+        return EveryRowFeatureValue(
+            source, selection.resolved, ProteinListAxisCoercer(selection.separator)
+        )
     return ExtremeFeatureValue(source, largest=mode == "max", notation=numbers)
 
 
 def row_selection(
-    keys: tuple[str, ...], var_modes: Mapping[str, FeatureDuplicates], numbers: NumericTextFormat
+    keys: tuple[str, ...],
+    resolutions: Sequence[AxisColumnSelection],
+    numbers: NumericTextFormat,
 ) -> RowSelection:
     """Select each feature's best-ranked rows where var columns rank them; else keep every row.
 
     The rule schema lets a level rank by one column only, so every ranking here is the same.
     """
     ranked = {
-        source: mode for source, mode in var_modes.items() if isinstance(mode, FeatureRanking)
+        selection.source: selection.duplicates
+        for selection in resolutions
+        if isinstance(selection.duplicates, FeatureRanking)
     }
     rankings = set(ranked.values())
     if not rankings:

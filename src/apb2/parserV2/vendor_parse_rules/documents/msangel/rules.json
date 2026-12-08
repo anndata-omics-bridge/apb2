@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "7",
   "software_name": "MSAngel",
   "software_version_pattern": "^2\\..*",
   "hierarchy": "lfq",
@@ -105,8 +105,19 @@
                 "per_feature": "best_row"
               },
               {
+                "name": "all_samesets_accessions",
+                "source": "samesets_accessions",
+                "per_feature": "every_row"
+              },
+              {
+                "name": "all_subsets_accessions",
+                "source": "subsets_accessions",
+                "required": false,
+                "per_feature": "every_row"
+              },
+              {
                 "name": "Proteins",
-                "inputs": ["samesets_accessions", "subsets_accessions"],
+                "inputs": ["all_samesets_accessions", "all_subsets_accessions"],
                 "how": "join_nonempty",
                 "separator": ";",
                 "roles": ["fasta_accessions"]

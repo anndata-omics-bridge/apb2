@@ -4,7 +4,8 @@ A decomposer converts layout and nothing else. It receives source-resolved colum
 configured key sets — never a rule, a vendor, a level, an unresolved regex, a duplicate mode,
 an encoder, or a writer — and every shape reduces to the same three values, so everything
 downstream is written once. Its row selection runs first: where feature columns rank a
-feature's rows, the axes and the layers are built from the selected rows alone.
+feature's rows, the axes and the layers are built from the selected rows alone; only
+``every_row`` lists read all of a feature's rows, and join the selected var axis.
 
 Two invariants are easy to lose and are the reason this module exists at all. A raw axis holds
 exactly one row per complete raw-key tuple: the obs axis keeps the first payload metadata it
@@ -74,7 +75,8 @@ def _var_raw(
 
     A long report repeats a feature's payload in each of its rows. Each policy reduces those
     values to one and says whether they disagreed; a disagreement is reported, never turned
-    into a second identity row. The policies are the payload: one per ``payload_sources``.
+    into a second identity row. The policies are the payload: one raw column each, named by
+    its ``column``, and disagreements are reported by the vendor ``source``.
     """
     keys = plan.keys.raw_key_columns
     flags = tuple(f"{_DISAGREES}{index}" for index in range(len(values)))
@@ -84,7 +86,7 @@ def _var_raw(
         frame.lazy()
         .group_by(keys, maintain_order=True)
         .agg(
-            *(policy.value(frame.schema).alias(policy.source) for policy in values),
+            *(policy.value(frame.schema).alias(policy.column) for policy in values),
             *(
                 policy.disagrees(frame.schema).alias(flag)
                 for policy, flag in zip(values, flags, strict=True)
@@ -98,6 +100,26 @@ def _var_raw(
         if resolved.get_column(flag).any()
     }
     return VarRaw(frame=resolved.drop(flags), raw_key_columns=keys, disagreements=disagreements)
+
+
+def _listed(
+    var: VarRaw,
+    frame: pl.DataFrame,
+    plan: AxisSourcePlan,
+    values: tuple[FeatureValuePolicy, ...],
+) -> VarRaw:
+    """The selected-row var axis with each ``every_row`` list over all of ``frame``'s rows.
+
+    A group_by and one join, not a window: a long table would copy each list onto every row.
+    """
+    if not values:
+        return var
+    keys = plan.keys.raw_key_columns
+    listed = _var_raw(frame, plan, values).frame
+    joined = var.frame.join(
+        listed, on=list(keys), how="left", nulls_equal=True, maintain_order="left"
+    )
+    return VarRaw(frame=joined, raw_key_columns=keys, disagreements=var.disagreements)
 
 
 def _disagreeing(
@@ -194,12 +216,19 @@ class LongSourceDecomposer:
     var: AxisSourcePlan
     var_values: tuple[FeatureValuePolicy, ...]
     rows: RowSelection = field(default_factory=EveryRow)
+    every_row_values: tuple[FeatureValuePolicy, ...] = ()
+    """The ``every_row`` lists, read from all rows before ``rows`` selects."""
 
     def decompose(self, table: LevelSourceTable, /) -> RawLevel:
         """Both raw axes, then every layer as the read column beside two shared row numbers."""
         frame = self.rows.select(table.frame)
         obs_frame = _axis_frame(frame, self.obs)
-        var = _var_raw(frame, self.var, self.var_values)
+        var = _listed(
+            _var_raw(frame, self.var, self.var_values),
+            table.frame,
+            self.var,
+            self.every_row_values,
+        )
         return self.raw_level(
             frame,
             obs_frame,
@@ -244,13 +273,20 @@ class WideSourceDecomposer:
     var: AxisSourcePlan
     var_values: tuple[FeatureValuePolicy, ...]
     rows: RowSelection = field(default_factory=EveryRow)
+    every_row_values: tuple[FeatureValuePolicy, ...] = ()
+    """The ``every_row`` lists, read from all rows before ``rows`` selects."""
 
     def decompose(self, table: LevelSourceTable, /) -> RawLevel:
         """The samples as the obs axis, then every layer as one block of rows per column."""
         frame = self.rows.select(table.frame)
         samples = self._samples()
         obs_frame = pl.DataFrame({name: list(samples) for name in self.obs.keys.raw_key_columns})
-        var = _var_raw(frame, self.var, self.var_values)
+        var = _listed(
+            _var_raw(frame, self.var, self.var_values),
+            table.frame,
+            self.var,
+            self.every_row_values,
+        )
         var_row = _row_numbers(frame, var.frame, self.var.keys.raw_key_columns).alias(VAR_ROW)
         return RawLevel(
             obs=ObsRaw(frame=obs_frame, raw_key_columns=self.obs.keys.raw_key_columns),
@@ -330,10 +366,15 @@ class DelimitedFragmentSourceDecomposer:
                 keys=replace(long.var.keys, raw_key_columns=precursor_keys),
                 payload_sources=long.var.payload_sources,
             ),
-            long.var_values,
+            (*long.var_values, *long.every_row_values),
         )
         del holding
-        carried = (*long.var.payload_sources, *self.separator.packed_sources, label)
+        carried = (
+            *long.var.payload_sources,
+            *(policy.column for policy in long.every_row_values),
+            *self.separator.packed_sources,
+            label,
+        )
         precursor, obs_row = _free("_precursor_row", carried), _free("_obs_row", carried)
         exploded = self.separator.exploded(
             pl.DataFrame(

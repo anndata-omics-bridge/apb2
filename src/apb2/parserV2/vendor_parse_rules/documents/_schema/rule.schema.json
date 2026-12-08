@@ -988,7 +988,8 @@
         "first",
         "min",
         "max",
-        "best_row"
+        "best_row",
+        "every_row"
       ],
       "type": "string"
     },
@@ -1522,7 +1523,7 @@
     },
     "SourcedVarColumn": {
       "additionalProperties": false,
-      "description": "A var column read from one vendor column, and how it resolves a feature's repeated rows.\n\nA long report repeats a feature in every row of it, one per run. ``per_feature`` ``first``\nkeeps the first nonblank value and reports features whose rows disagree. ``min`` and\n``max`` keep the smallest or largest number, for a tool that writes a placeholder into some\nof a feature's rows, such as DIA-NN's protein-group q-value of 1.0. ``best_row`` takes the\nvalue from the row the level's ``rank_rows`` keeps. An observation has no repeated rows to\nresolve, so obs columns carry no ``per_feature``.",
+      "description": "A var column read from one vendor column, and how it resolves a feature's repeated rows.\n\nA long report repeats a feature in every row of it, one per run. ``per_feature`` ``first``\nkeeps the first nonblank value and reports features whose rows disagree. ``min`` and\n``max`` keep the smallest or largest number, for a tool that writes a placeholder into some\nof a feature's rows, such as DIA-NN's protein-group q-value of 1.0. ``best_row`` takes the\nvalue from the row the level's ``rank_rows`` keeps. ``every_row`` lists the protein-list\nmembers of all the feature's rows, those ``rank_rows`` drops included, such as every protein\nset a shared peptide is listed under; it may read a vendor column another entry resolves\notherwise. An observation has no repeated rows to resolve, so obs columns carry no\n``per_feature``.",
       "properties": {
         "name": {
           "title": "Name",
