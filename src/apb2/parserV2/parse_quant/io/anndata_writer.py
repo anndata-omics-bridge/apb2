@@ -611,6 +611,7 @@ def _write_atomically(target: Path, write: _HDF5Write) -> None:
     Arrays are gzip-compressed: every HDF5 reader has that filter, R's included, unlike lzf.
     Variable-length strings stay as they are; HDF5 filters do not reach them.
     """
+    target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent, prefix=f".{target.name}.") as scratch:
         staged = Path(scratch) / target.name
         # Polars string columns become pandas nullable StringArray values here.

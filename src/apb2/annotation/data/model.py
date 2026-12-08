@@ -12,7 +12,20 @@ from apb2.parserV2.parse_quant.data.parsed import ParsedLevelName, ParsedLevels
 
 
 class AnnotationError(ValueError):
-    """A sample annotation cannot be recognized, parsed, matched, or applied."""
+    """A sample annotation cannot be recognized, parsed, matched, or applied.
+
+    ``AnnotationCompiler``, the parsers and annotations it returns, and ``SdrfSource`` raise it
+    for expected failures. It is a ``ValueError``.
+
+    Example:
+        >>> import polars as pl
+        >>> from apb2.api import AnnotationCompiler, AnnotationError
+        >>> try:
+        ...     AnnotationCompiler().compile(pl.DataFrame({"sample": ["A"]}))
+        ... except AnnotationError as error:
+        ...     print(error)
+        annotation table has no supported observation key
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +124,29 @@ class LevelAnnotationReport:
 
 @dataclass(frozen=True, slots=True)
 class AnnotationResult:
-    """A newly annotated storage-neutral result and its per-level reports."""
+    """A newly annotated storage-neutral result and its per-level reports.
+
+    An annotation's ``annotate()`` returns one; the result it annotated is unchanged.
+
+    Attributes:
+        parsed: The annotated result. Each level's ``obs`` gains the annotation's columns and,
+            with ``unmatched="drop"``, keeps only the selected observations; each level's
+            ``metadata`` records its report under the convention's name, such as ``sdrf`` or
+            ``prolfquapp``.
+        reports: Each level's report by level name: its ``coverage``, the accepted fuzzy
+            ``corrections`` and the ``columns_added`` to ``obs``.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import AnnotationCompiler, read_parsed_levels, write_parsed_levels
+        >>> parsed = read_parsed_levels(Path("results/maxquant_astral.h5mu"))  # doctest: +SKIP
+        >>> compiler = AnnotationCompiler(unmatched="error")
+        >>> parser = compiler.compile(Path("samples.tsv"))  # doctest: +SKIP
+        >>> result = parser.parse(parsed).annotate()  # doctest: +SKIP
+        >>> result.reports["protein"].columns_added  # doctest: +SKIP
+        ('group',)
+        >>> write_parsed_levels(result.parsed, Path("results/annotated.h5mu"))  # doctest: +SKIP
+    """
 
     parsed: ParsedLevels
     reports: Mapping[ParsedLevelName, LevelAnnotationReport]

@@ -12,6 +12,7 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     read_lines,
     tolerance_from_text,
 )
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 
 def _setting(lines: list[str], *terms: str) -> str | None:
@@ -56,7 +57,7 @@ def _fdr(lines: list[str], *terms: str) -> Probability | None:
                 value = float(raw.removesuffix("%"))
                 return value / 100 if "%" in term or "%" in raw else value
             except ValueError as error:
-                raise ValueError(f"PEAKS setting {term!r} has invalid FDR {raw!r}") from error
+                raise ParamsError(f"PEAKS setting {term!r} has invalid FDR {raw!r}") from error
     return None
 
 
@@ -86,7 +87,7 @@ def _integer_setting(lines: list[str], *terms: str) -> int | None:
     try:
         return int(raw)
     except ValueError as error:
-        raise ValueError(f"PEAKS setting {terms!r} requires an integer, got {raw!r}") from error
+        raise ParamsError(f"PEAKS setting {terms!r} requires an integer, got {raw!r}") from error
 
 
 def _range_setting(lines: list[str], *terms: str) -> tuple[int | None, int | None]:
@@ -97,7 +98,7 @@ def _range_setting(lines: list[str], *terms: str) -> tuple[int | None, int | Non
     text = raw[1:-1] if raw.startswith("[") and raw.endswith("]") else raw
     match = re.fullmatch(r"\s*(\d+)\s*(?:,|-|to)\s*(\d+)\s*", text)
     if match is None:
-        raise ValueError(f"PEAKS setting {terms!r} requires an integer range, got {raw!r}")
+        raise ParamsError(f"PEAKS setting {terms!r} requires an integer range, got {raw!r}")
     return int(match[1]), int(match[2])
 
 
@@ -111,7 +112,7 @@ def _charge_range(lines: list[str]) -> tuple[int | None, int | None]:
         return None, None
     match = re.search(r"(?:^|,)\s*(\d+)\s*<=\s*charge\s*<=\s*(\d+)\s*(?:,|$)", raw)
     if match is None:
-        raise ValueError(f"PEAKS setting 'Peptide Feature:' has invalid charge bounds: {raw!r}")
+        raise ParamsError(f"PEAKS setting 'Peptide Feature:' has invalid charge bounds: {raw!r}")
     return int(match[1]), int(match[2])
 
 
@@ -121,7 +122,7 @@ def _match_between_runs(lines: list[str]) -> bool | None:
     if raw is None:
         return None
     if raw not in {"Yes", "No"}:
-        raise ValueError(f"PEAKS setting 'Match Between Run:' requires Yes or No, got {raw!r}")
+        raise ParamsError(f"PEAKS setting 'Match Between Run:' requires Yes or No, got {raw!r}")
     return raw == "Yes"
 
 
@@ -139,15 +140,11 @@ def extract_params(source: _Source) -> Parameters:
     charge_range = _charge_range(lines)
     digest_mode = _setting(lines, "Digest Mode:")
 
-    min_prec_mz = max_prec_mz = min_frag_mz = max_frag_mz = None
-    prec_mz_raw = _setting(lines, "Precursor M/Z between:")
-    if prec_mz_raw is not None:
-        prec_mz = prec_mz_raw.split(",")
-        min_prec_mz, max_prec_mz = int(prec_mz[0]), int(prec_mz[1])
-        frag_mz_raw = _setting(lines, "Fragment M/Z between:")
-        if frag_mz_raw is not None:
-            frag_mz = frag_mz_raw.split(",")
-            min_frag_mz, max_frag_mz = int(frag_mz[0]), int(frag_mz[1])
+    # The fragment range is read only alongside a stated precursor range.
+    min_prec_mz, max_prec_mz = _range_setting(lines, "Precursor M/Z between:")
+    min_frag_mz, max_frag_mz = (
+        _range_setting(lines, "Fragment M/Z between:") if min_prec_mz is not None else (None, None)
+    )
 
     fixed = _modification_list(lines, "Fixed Modifications:")
     variable = _modification_list(lines, "Variable Modifications:")

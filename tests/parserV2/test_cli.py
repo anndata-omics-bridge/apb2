@@ -241,6 +241,25 @@ def test_convert_without_a_level_writes_every_rule_level_as_mudata(tmp_path: Pat
     assert [level["name"] for level in representation["levels"]] == ["peptidoform_ion", "protein"]
 
 
+@pytest.mark.parametrize("level", ["peptidoform_ion", None])
+def test_convert_creates_a_missing_hdf5_output_folder(tmp_path: Path, level: str | None) -> None:
+    report = tmp_path / "report.tsv"
+    report.write_text(_MULTILEVEL_TSV, encoding="utf-8")
+    rule_config = tmp_path / "rules.json"
+    rule_config.write_text(json.dumps(_MULTILEVEL_DOCUMENT), encoding="utf-8")
+    output = tmp_path / "missing" / "nested" / "out"
+
+    exit_code = convert(report, level, ConvertCliOptions(rule_config=rule_config, output=output))
+
+    assert exit_code == 0
+    written = output.with_suffix(".h5ad" if level else ".h5mu")
+    assert written.is_file()
+    assert sidecar_path(written).is_file()
+    assert sorted(path.name for path in written.parent.iterdir()) == sorted(
+        [written.name, sidecar_path(written).name]
+    )
+
+
 @pytest.mark.parametrize("storage_format", ["parquet", "duckdb"])
 def test_convert_without_a_level_uses_selected_storage_writer(
     storage_format: Literal["parquet", "duckdb"],

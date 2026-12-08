@@ -134,5 +134,4 @@ exclude = ["documentation", "scripts", "tests", "venv", "[.]venv", "[.]direnv", 
 [tool.deptry.per_rule_ignores]
 # DuckDB asks Polars for Arrow record batches when a DataFrame is registered. Polars imports
 # PyArrow dynamically at that boundary, so no direct APB2 import exists for Deptry to observe.
-# The parameter-workbook reader still loads python-calamine through Pandas' Excel engine.
-DEP002 = ["pyarrow", "python-calamine"]
+DEP002 = ["pyarrow"]

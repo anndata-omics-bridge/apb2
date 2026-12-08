@@ -22,7 +22,25 @@ from apb2.parserV2.vendor_parse_rules.schema.base import LEVELS, ModelBase, Quan
 
 @dataclass(frozen=True, slots=True)
 class RuleVariant:
-    """One packaged rule and its declared software-version range and levels."""
+    """One packaged rule and its declared software-version range and levels.
+
+    Attributes:
+        rule: The rule document's path below the packaged documents folder, such as
+            ``maxquant_wide/rules.json``; ``packaged_rule_declarations`` keys use this name.
+        software_version_pattern: The regular expression searched in a software version to
+            decide whether the rule applies. It describes a range, not a list of tested
+            releases.
+        levels: The quantification levels the rule declares, in its order.
+
+    Example:
+        >>> from apb2.api import get_rules
+        >>> rules = {software.software_name: software for software in get_rules("DDA")}
+        >>> variant = rules["MaxQuant"].variants[0]
+        >>> variant.rule
+        'maxquant_wide/rules.json'
+        >>> variant.levels
+        ('peptidoform_ion', 'peptidoform', 'peptide', 'protein')
+    """
 
     rule: str
     software_version_pattern: str
@@ -31,7 +49,19 @@ class RuleVariant:
 
 @dataclass(frozen=True, slots=True)
 class SoftwareRules:
-    """One result producer with the matching version-specific rule variants."""
+    """One result producer with the matching version-specific rule variants.
+
+    Attributes:
+        software_name: The producer's name as its rules spell it, such as ``MaxQuant`` or
+            ``DIA-NN``.
+        variants: One entry per matching packaged rule, sorted by ``rule``.
+
+    Example:
+        >>> from apb2.api import get_rules
+        >>> dia = {software.software_name: software for software in get_rules("DIA")}
+        >>> [variant.rule for variant in dia["DIA-NN"].variants]
+        ['diann/v1_7/rules.json', 'diann/v1_8/rules.json', 'diann/v2/rules.json']
+    """
 
     software_name: str
     variants: tuple[RuleVariant, ...]
@@ -138,6 +168,26 @@ def get_rules(category: str, level: QuantificationLevel | None = None) -> list[S
 
     Version patterns describe the declared rule range, not a finite list of tested releases.
     The catalogue does not guarantee that an arbitrary upload can be parsed without parameters.
+    Parameter-parser-only software and ProteoBench-specific UI aliases are not listed.
+
+    Args:
+        category: An APB2 category, such as ``"DDA"`` or ``"DIA"``; a rule can belong to
+            several.
+        level: List only rules that declare this quantification level, such as
+            ``"peptidoform_ion"``; ``None`` lists rules of every level.
+
+    Returns:
+        One ``SoftwareRules`` per result producer, sorted by name ignoring case.
+
+    Raises:
+        ValueError: ``category`` or ``level`` is unknown.
+
+    Example:
+        >>> from apb2.api import get_rules
+        >>> rules = get_rules("DIA", level="peptidoform_ion")
+        >>> names = [software.software_name for software in rules]
+        >>> "DIA-NN" in names and "Spectronaut" in names
+        True
     """
     source = Path(str(resources.files("apb2.parserV2.vendor_parse_rules"))) / "catalog.json"
     return RuleCatalog(source).get_rules(category, level=level)
@@ -153,6 +203,20 @@ def packaged_rule_declarations() -> dict[tuple[str, str], tuple[str, ...]]:
     ``rule`` is the document path :class:`RuleVariant` names, such as ``maxquant_wide/rules.json``.
     Each value is exactly the text conversion stores in a level's ``rule_json``, once per
     distinct declaration that some search-parameter evidence selects, in first-selected order.
+
+    Returns:
+        A mapping from ``(rule, level)`` to the JSON texts of that level's declarations.
+
+    Example:
+        >>> import json
+        >>> from apb2.api import packaged_rule_declarations
+        >>> declarations = packaged_rule_declarations()
+        >>> texts = declarations["maxquant_wide/rules.json", "protein"]
+        >>> len(texts)
+        1
+        >>> declaration = json.loads(texts[0])
+        >>> declaration["software_name"], declaration["quantification_level"]
+        ('MaxQuant', 'protein')
     """
     declarations: dict[tuple[str, str], tuple[str, ...]] = {}
     for path in PACKAGED:

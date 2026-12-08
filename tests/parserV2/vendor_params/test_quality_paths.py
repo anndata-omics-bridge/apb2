@@ -10,6 +10,7 @@ import pytest
 
 from apb2.parserV2.search_parameters.model import MassTolerance, ModType
 from apb2.parserV2.vendor_params.parsers.shared import common as _common
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 
 class _Unseekable:
@@ -57,9 +58,9 @@ def test_prose_tolerances_are_read_including_the_calibrated_case() -> None:
         mode="absolute", value=20.0, unit="Da"
     )
     assert _common.tolerance_from_text("Dynamic") == _common.automatic_tolerance()
-    with pytest.raises(ValueError, match="could not read"):
+    with pytest.raises(ParamsError, match="could not read"):
         _common.tolerance_from_text("not a tolerance")
-    with pytest.raises(ValueError, match="must be ppm or Da"):
+    with pytest.raises(ParamsError, match="must be ppm or Da"):
         _common.tolerance_from_text("20 kg")
 
 
@@ -67,7 +68,7 @@ def test_a_signed_interval_becomes_a_half_width_and_rejects_asymmetry() -> None:
     assert _common.symmetric_tolerance(-20.0, 20.0, "ppm") == MassTolerance(
         mode="absolute", value=20.0, unit="ppm"
     )
-    with pytest.raises(ValueError, match="asymmetric"):
+    with pytest.raises(ParamsError, match="asymmetric"):
         _common.symmetric_tolerance(-10.0, 30.0, "ppm")
 
 

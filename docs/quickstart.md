@@ -44,14 +44,13 @@ apb2 reads the four MaxQuant tables `evidence.txt`, `modificationSpecificPeptide
 You get one MuData file holding every quantification level the tables support, and a JSON summary next to it.
 
 ```bash
-mkdir -p results
 apb2 convert maxquant_dda_astral --params maxquant_dda_astral/mqpar.xml --output results/maxquant_astral
 ```
 
 - `maxquant_dda_astral`: the MaxQuant result folder; apb2 reads the tables in it together
 - `--params`: the search-parameter file; with the table headers, it selects apb2's packaged MaxQuant rule
 - no level argument: apb2 converts every level the tables support and writes `.h5mu`
-- `--output`: a basename; apb2 appends the suffix, and the folder must already exist
+- `--output`: a basename; apb2 appends the suffix and creates the folder if needed
 
 apb2 logs each step to stderr. The log ends with the detected software and one line per level, giving its shape (observations × features) and its layers. Timestamps and logger names are removed here:
 

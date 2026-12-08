@@ -133,5 +133,40 @@ def get_parser(software: str) -> ParseFn:
 
 
 def parse_params(path: ParameterInput, software: str) -> Parameters:
-    """Look up a parser and run it on one source or an explicit source tuple."""
+    """Look up a parser and run it on one source or an explicit source tuple.
+
+    ``apb2.api`` exports this function as ``parse_search_parameters``. Its result is the
+    ``Parameters`` record ``ParseRuleCompiler.parameters`` also holds.
+
+    Args:
+        path: A parameter file, as a path or an open binary or text file, or a tuple of the
+            two files MetaMorpheus (settings TOML, version text) and quantms (versions YAML,
+            parameters JSON) write, in either order.
+        software: The software whose parameter grammar to use, matched ignoring case:
+            ``alphadia``, ``alphapept``, ``diann`` (or ``dia-nn``), ``fragpipe``,
+            ``i2masschroq``, ``maxquant``, ``metamorpheus``, ``msangel``, ``peaks``,
+            ``prolinestudio``, ``quantms``, ``sage``, ``spectronaut`` or ``wombatp`` (or
+            ``wombat-p``).
+
+    Returns:
+        The typed search parameters.
+
+    Raises:
+        ParamsError: No parser is registered for ``software``, the parser takes a different
+            number of files, the file is not in the parser's format or not UTF-8 text, it
+            lacks a field the parser reads, or it holds text where a number belongs.
+        json.JSONDecodeError: A JSON parameter file is malformed.
+        pydantic.ValidationError: The values read break the ``Parameters`` schema, such as a
+            minimum charge above the maximum.
+        OSError: A parameter file cannot be opened.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import parse_search_parameters
+        >>> parameters = parse_search_parameters(  # doctest: +SKIP
+        ...     Path("maxquant_dda_astral/mqpar.xml"), "MaxQuant"
+        ... )
+        >>> parameters.enzyme, parameters.ident_fdr_protein  # doctest: +SKIP
+        ('Trypsin/P', 0.05)
+    """
     return get_parser(software)(path)

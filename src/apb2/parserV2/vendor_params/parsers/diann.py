@@ -17,7 +17,12 @@ from apb2.parserV2.search_parameters.model import (
     Probability,
     SearchedModification,
 )
-from apb2.parserV2.vendor_params.parsers.shared.common import mapped_modifications, read_lines
+from apb2.parserV2.vendor_params.parsers.shared.common import (
+    mapped_modifications,
+    number,
+    read_lines,
+    whole_number,
+)
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 _Source = Path | IO[bytes] | IO[str]
@@ -171,9 +176,9 @@ _DIANN_IMPLICIT_DEFAULTS: DiannParameterData = {
 }
 
 
-def _ppm(value: str) -> MassTolerance:
+def _ppm(value: str, field: str) -> MassTolerance:
     """DIA-NN states both search tolerances as a symmetric ppm half-width."""
-    return MassTolerance(mode="absolute", value=float(value), unit="ppm")
+    return MassTolerance(mode="absolute", value=number(value, "DIA-NN", field), unit="ppm")
 
 
 def _probability(value: str | None) -> Probability | None:
@@ -235,7 +240,7 @@ def _append_unimod(
 ) -> None:
     """Apply DIA-NN's version-specific command-line UniMod shorthand."""
     if len(parts) != 1:
-        raise ValueError(f"invalid `unimod` format: {parts}")
+        raise ParamsError(f"invalid `unimod` format: {parts}")
     if isinstance(version, MissingDiannVersion):
         if key == "unimod4":
             # Carbamidomethyl is fixed on both sides of the DIA-NN 1.8 syntax change.
@@ -260,7 +265,7 @@ def _arguments(cmd_dict: dict[str, _CommandValue], name: str) -> list[str] | Non
     if value is None:
         return None
     if isinstance(value, bool):
-        raise TypeError(f"DIA-NN command-line setting {name!r} must contain arguments")
+        raise ParamsError(f"DIA-NN command-line setting {name!r} must contain arguments")
     return value
 
 
@@ -285,7 +290,7 @@ def _flag(cmd_dict: dict[str, _CommandValue], name: str) -> bool | None:
     if value is None:
         return None
     if isinstance(value, list):
-        raise TypeError(f"DIA-NN command-line flag {name!r} must not contain arguments")
+        raise ParamsError(f"DIA-NN command-line flag {name!r} must not contain arguments")
     return value
 
 
@@ -326,7 +331,7 @@ def _protein_inference(cmd_dict: dict[str, _CommandValue]) -> str:
     if "pg-level" in cmd_dict:
         values = cmd_dict["pg-level"]
         if not isinstance(values, list) or not values:
-            raise ValueError("DIA-NN pg-level requires a value")
+            raise ParamsError("DIA-NN pg-level requires a value")
         return values[0]
     return "Genes"
 
@@ -407,7 +412,7 @@ def _from_cmdline_arguments(cmd_dict: dict[str, _CommandValue]) -> DiannParamete
     out: DiannParameterData = {}
     q_value = _arguments(cmd_dict, "qvalue")
     if q_value is not None:
-        out["ident_fdr_psm"] = float(q_value[0])
+        out["ident_fdr_psm"] = number(q_value[0], "DIA-NN", "--qvalue")
     fixed = _arguments(cmd_dict, "mod")
     if fixed is not None:
         out["fixed_mods"] = mapped_modifications(fixed, MODIFICATION_MAPPING, ModType.fixed)
@@ -419,22 +424,22 @@ def _from_cmdline_arguments(cmd_dict: dict[str, _CommandValue]) -> DiannParamete
     for option, tolerance_field in _TOLERANCE_OPTIONS:
         values = _arguments(cmd_dict, option)
         if values is not None:
-            out[tolerance_field] = _ppm(values[0])
+            out[tolerance_field] = _ppm(values[0], f"--{option}")
     for option, count_field in _COUNT_OPTIONS:
         values = _arguments(cmd_dict, option)
         if values is not None:
-            out[count_field] = int(values[0])
+            out[count_field] = whole_number(values[0], "DIA-NN", f"--{option}")
     for option, mz_field in _MZ_OPTIONS:
         values = _arguments(cmd_dict, option)
         if values is not None:
-            out[mz_field] = float("".join(values))
+            out[mz_field] = number("".join(values), "DIA-NN", f"--{option}")
     return out
 
 
-def _log_tolerance(lines: list[str], regex: str) -> MassTolerance | None:
+def _log_tolerance(lines: list[str], regex: str, field: str) -> MassTolerance | None:
     """The tolerance DIA-NN announces in its log, when the command line did not set one."""
     value = _extract_with_regex(lines, regex)
-    return None if value is None else _ppm(value)
+    return None if value is None else _ppm(value, field)
 
 
 def _from_cfg(lines: list[str]) -> DiannParameterData:
@@ -511,9 +516,13 @@ def extract_params(source: _Source) -> Parameters:
     out.update(_from_cmdline(cmd_dict))
     # The log's own tolerance lines gap-fill the command line; the scan window overrides it.
     if "fragment_mass_tolerance" not in out:
-        out["fragment_mass_tolerance"] = _log_tolerance(lines, _FRAGMENT_TOL)
+        out["fragment_mass_tolerance"] = _log_tolerance(
+            lines, _FRAGMENT_TOL, "optimised mass accuracy"
+        )
     if "precursor_mass_tolerance" not in out:
-        out["precursor_mass_tolerance"] = _log_tolerance(lines, _PRECURSOR_TOL)
+        out["precursor_mass_tolerance"] = _log_tolerance(
+            lines, _PRECURSOR_TOL, "recommended MS1 mass accuracy"
+        )
     scan_window = _extract_with_regex(lines, _SCAN_WINDOW)
     out["scan_window"] = int(scan_window) if scan_window is not None else None
     if cfg_used:

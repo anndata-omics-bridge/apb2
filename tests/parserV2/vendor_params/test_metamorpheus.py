@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
+from apb2.api import ParamsError
 from apb2.parserV2.vendor_params.parsers.metamorpheus import extract_params
 from parserV2.vendor_params import proteobench_params
 
@@ -47,3 +49,58 @@ def test_metamorpheus_input_order_insensitive() -> None:
     direct = extract_params(TOML_FILE, VERSION_FILE)
     reversed_ = extract_params(VERSION_FILE, TOML_FILE)
     assert direct == reversed_
+
+
+def _toml_with(setting: str, replacement: str) -> bytes:
+    """Rewrite the committed search-task TOML so one setting line becomes ``replacement``."""
+    source = TOML_FILE.read_text(encoding="utf-8")
+    assert source.count(setting) == 1, f"the search-task TOML does not state {setting!r} once"
+    return source.replace(setting, replacement).encode()
+
+
+_TOML = TOML_FILE.read_bytes()
+_VERSION = VERSION_FILE.read_bytes()
+_PRECURSOR_TOLERANCE = 'PrecursorMassTolerance = "±10.0000 PPM"'
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "message"),
+    [
+        pytest.param(
+            _toml_with(_PRECURSOR_TOLERANCE, "PrecursorMassTolerance = ±10.0000 PPM"),
+            _VERSION,
+            "not a MetaMorpheus search-task TOML",
+            id="broken TOML",
+        ),
+        pytest.param(_TOML, b"", "version report is empty", id="empty version file"),
+        pytest.param(
+            _TOML, b"MetaMorpheus: version\n", "has no version value", id="short version file"
+        ),
+        pytest.param(_VERSION, _VERSION, "one TOML file and one version", id="two version files"),
+        pytest.param(_TOML, _TOML, "one TOML file and one version", id="two TOML files"),
+        pytest.param(
+            _toml_with(_PRECURSOR_TOLERANCE, 'PrecursorMassTolerance = "±ten PPM"'),
+            _VERSION,
+            "PrecursorMassTolerance must be a number",
+            id="tolerance text",
+        ),
+        pytest.param(
+            _toml_with(_PRECURSOR_TOLERANCE, 'PrecursorMassTolerance = "±10.0000"'),
+            _VERSION,
+            "PrecursorMassTolerance must be a value and a unit",
+            id="tolerance without unit",
+        ),
+        pytest.param(
+            _toml_with(_PRECURSOR_TOLERANCE, 'PrecursorMassTolerance = "±10 PPM extra"'),
+            _VERSION,
+            "PrecursorMassTolerance must be a value and a unit",
+            id="tolerance with extra text",
+        ),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(
+    first: bytes, second: bytes, message: str
+) -> None:
+    """An input error, not a ValueError or TOMLDecodeError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(BytesIO(first), BytesIO(second))

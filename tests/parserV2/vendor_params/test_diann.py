@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pytest
@@ -194,3 +195,75 @@ def test_unversioned_version_sensitive_unimod_is_rejected(tmp_path: Path) -> Non
 
     with pytest.raises(ParamsError, match="version is required"):
         extract_params(params_file)
+
+
+_BASE_LOG = "DIANN_output_20240229_report.log.txt"
+
+
+def _log_with(old: str, new: str, fixture: str = _BASE_LOG) -> bytes:
+    """A committed DIA-NN log with ``old`` replaced by ``new``."""
+    text = (PROTEOBENCH_PARAMS / fixture).read_text(encoding="utf-8")
+    assert old in text, f"{fixture} does not contain {old!r}"
+    return text.replace(old, new).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        pytest.param(
+            _log_with("--qvalue 0.01", "--qvalue abc"),
+            "DIA-NN --qvalue must be a number, not 'abc'",
+            id="--qvalue abc",
+        ),
+        pytest.param(
+            _log_with("--var-mods 1", "--var-mods one"),
+            "DIA-NN --var-mods must be a whole number, not 'one'",
+            id="--var-mods one",
+        ),
+        pytest.param(
+            _log_with("--min-pr-charge 1", "--min-pr-charge two"),
+            "DIA-NN --min-pr-charge must be a whole number, not 'two'",
+            id="--min-pr-charge two",
+        ),
+        pytest.param(
+            _log_with("--min-fr-mz 50", "--min-fr-mz fifty"),
+            "DIA-NN --min-fr-mz must be a number, not 'fifty'",
+            id="--min-fr-mz fifty",
+        ),
+        pytest.param(
+            _log_with("--mass-acc 20", "--mass-acc x", "DIANN_WU304578_report.log.txt"),
+            "DIA-NN --mass-acc must be a number, not 'x'",
+            id="--mass-acc x",
+        ),
+        pytest.param(
+            _log_with("--qvalue 0.01", "--qvalue"),
+            "setting 'qvalue' must contain arguments",
+            id="--qvalue without value",
+        ),
+        pytest.param(
+            _log_with("--unimod4", "--mod --unimod4"),
+            "setting 'mod' must contain arguments",
+            id="--mod without value",
+        ),
+        pytest.param(
+            _log_with("--reanalyse ", "--reanalyse yes "),
+            "flag 'reanalyse' must not contain arguments",
+            id="--reanalyse yes",
+        ),
+        pytest.param(
+            _log_with("--pg-level 1", "--pg-level"),
+            "pg-level requires a value",
+            id="--pg-level without value",
+        ),
+        pytest.param(
+            _log_with("--unimod4 ", "--unimod4 C "),
+            "invalid `unimod` format",
+            id="--unimod4 C",
+        ),
+        pytest.param(b"\x1f\x8b\x08\x00\xff\xfe", "must be UTF-8 text", id="binary bytes"),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: str) -> None:
+    """An input error, not a KeyError, TypeError or ValueError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(io.BytesIO(source))

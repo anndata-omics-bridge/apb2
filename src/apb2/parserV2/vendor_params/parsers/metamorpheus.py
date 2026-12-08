@@ -17,9 +17,11 @@ from apb2.parserV2.search_parameters.model import (
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     modifications,
+    number,
     read_text,
     tolerance_unit,
 )
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 _Source = Path | IO[bytes] | IO[str]
 
@@ -97,12 +99,15 @@ class VersionFile:
     first_line: str
 
 
-def _format_tolerance(tolerance: str) -> MassTolerance:
+def _format_tolerance(tolerance: str, field: str) -> MassTolerance:
     """Read ``"±20.0000 PPM"`` as a typed symmetric tolerance."""
-    value, unit = tolerance.split()
+    parts = tolerance.split()
+    if len(parts) != 2:
+        raise ParamsError(f"MetaMorpheus {field} must be a value and a unit, not {tolerance!r}")
+    value, unit = parts
     return MassTolerance(
         mode="absolute",
-        value=float(value.strip("±")),
+        value=number(value.strip("±"), "MetaMorpheus", field),
         unit=tolerance_unit(unit),
     )
 
@@ -149,18 +154,21 @@ def _load_pair(file_a: _Source, file_b: _Source) -> tuple[VersionFile, SettingsF
         return first, second
     if isinstance(first, SettingsFile) and isinstance(second, VersionFile):
         return second, first
-    raise ValueError("expected one TOML file and one version-text file")
+    raise ParamsError("expected one TOML file and one version-text file")
 
 
 def _try_load(source: _Source) -> SettingsFile | VersionFile:
     """Classify and parse one MetaMorpheus input file."""
     text = read_text(source, errors="replace")
     if "[CommonParameters]" in text and "[SearchParameters]" in text:
-        raw_document: object = tomllib.loads(text)
+        try:
+            raw_document: object = tomllib.loads(text)
+        except tomllib.TOMLDecodeError as error:
+            raise ParamsError(f"not a MetaMorpheus search-task TOML: {error}") from error
         return SettingsFile(MetaMorpheusSettings.model_validate(raw_document))
     lines = text.splitlines()
     if not lines:
-        raise ValueError("MetaMorpheus version report is empty")
+        raise ParamsError("MetaMorpheus version report is empty")
     return VersionFile(lines[0].strip())
 
 
@@ -176,7 +184,7 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
     precursor = common.precursor_deconvolution
     version_parts = version_file.first_line.split()
     if len(version_parts) < 3:
-        raise ValueError("MetaMorpheus version report has no version value")
+        raise ParamsError("MetaMorpheus version report has no version value")
 
     return Parameters(
         software_name="MetaMorpheus",
@@ -186,8 +194,12 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
         allowed_miscleavages=digestion.max_missed_cleavages,
         fixed_mods=_parse_modifications(common.fixed_modifications, ModType.fixed),
         variable_mods=_parse_modifications(common.variable_modifications, ModType.variable),
-        precursor_mass_tolerance=_format_tolerance(common.precursor_mass_tolerance),
-        fragment_mass_tolerance=_format_tolerance(common.product_mass_tolerance),
+        precursor_mass_tolerance=_format_tolerance(
+            common.precursor_mass_tolerance, "PrecursorMassTolerance"
+        ),
+        fragment_mass_tolerance=_format_tolerance(
+            common.product_mass_tolerance, "ProductMassTolerance"
+        ),
         min_peptide_length=digestion.min_peptide_length,
         max_peptide_length=digestion.max_peptide_length,
         max_mods=digestion.max_mods_for_peptide,

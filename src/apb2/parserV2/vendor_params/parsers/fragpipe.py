@@ -19,9 +19,11 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     MassModificationMatch,
     lookup_mass_mod,
     modifications,
+    number,
     read_text,
     symmetric_tolerance,
     tolerance_unit,
+    whole_number,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 from apb2.parserV2.vendor_params.parsers.shared.unimod import UNIMOD_REGISTRY, UnimodMatch
@@ -68,7 +70,16 @@ class WorkflowValues:
         """The value, or ``default`` for an entry the workflow may leave out."""
         return self.entries.get(name, default)
 
+    def number(self, name: str) -> float:
+        """The value of a required numeric entry; other text is a ``ParamsError``."""
+        return number(self[name], _SOFTWARE, name)
 
+    def integer(self, name: str) -> int:
+        """The value of a required whole-number entry; other text is a ``ParamsError``."""
+        return whole_number(self[name], _SOFTWARE, name)
+
+
+_SOFTWARE = "FragPipe"
 _VERSION_NO_PATTERN = r"MSFragger-(.+)\.jar"
 _DIANN_PATH_VERSION = re.compile(r"/diann/([^/]+)/", re.IGNORECASE)
 
@@ -152,7 +163,7 @@ def _parse_fixed_mods(raw: str) -> list[SearchedModification]:
         mass_str, residue_desc, active = parts[0].strip(), parts[1].strip(), parts[2].strip()
         if active != "true":
             continue
-        mass = float(mass_str)
+        mass = number(mass_str, _SOFTWARE, "msfragger.table.fix-mods")
         if abs(mass) < _MASS_TOLERANCE:
             continue
         mod_name = _lookup_mod_name(mass, mass_str)
@@ -183,7 +194,7 @@ def _parse_variable_mods(raw: str) -> list[SearchedModification]:
         mass_str, residue_field, active = parts[0].strip(), parts[1].strip(), parts[2].strip()
         if active != "true":
             continue
-        mass = float(mass_str)
+        mass = number(mass_str, _SOFTWARE, "msfragger.table.var-mods")
         if abs(mass) < _MASS_TOLERANCE:
             continue
         mod_name = _lookup_mod_name(mass, mass_str)
@@ -292,13 +303,7 @@ def _resolve_enzyme(primary: str, secondary: str) -> str:
     return enzyme
 
 
-def _tolerances(
-    precursor_mass_units: str,
-    precursor_mass_lower: str,
-    precursor_mass_upper: str,
-    fragment_mass_units: str,
-    fragment_mass_tolerance: str,
-) -> tuple[MassTolerance, MassTolerance]:
+def _tolerances(values: WorkflowValues) -> tuple[MassTolerance, MassTolerance]:
     """Return ``(precursor_tolerance, fragment_tolerance)``.
 
     MSFragger states the precursor range as independent lower and upper bounds, which
@@ -306,14 +311,14 @@ def _tolerances(
     asymmetric range rather than silently keeping one side.
     """
     precursor = symmetric_tolerance(
-        float(precursor_mass_lower),
-        float(precursor_mass_upper),
-        "ppm" if int(precursor_mass_units) else "Da",
+        values.number("msfragger.precursor_mass_lower"),
+        values.number("msfragger.precursor_mass_upper"),
+        "ppm" if values.integer("msfragger.precursor_mass_units") else "Da",
     )
     fragment = MassTolerance(
         mode="absolute",
-        value=float(fragment_mass_tolerance),
-        unit=tolerance_unit("ppm" if int(fragment_mass_units) else "Da"),
+        value=values.number("msfragger.fragment_mass_tolerance"),
+        unit=tolerance_unit("ppm" if values.integer("msfragger.fragment_mass_units") else "Da"),
     )
     return precursor, fragment
 
@@ -334,7 +339,7 @@ def _legacy_fragpipe_version(header: str) -> str | None:
 def _workflow_identification(values: WorkflowValues, uses_diann: bool) -> IdentificationFdrs:
     """Read the FDR thresholds of the workflow's active identification stage."""
     if uses_diann:
-        q_value = float(values["diann.q-value"])
+        q_value = values.number("diann.q-value")
         return IdentificationFdrs(psm=q_value, peptide=None, protein=q_value)
     psm, peptide, protein = _parse_phi_report_filters(values["phi-report.filter"])
     return IdentificationFdrs(
@@ -347,13 +352,19 @@ def _workflow_identification(values: WorkflowValues, uses_diann: bool) -> Identi
 def _workflow_quantification(values: WorkflowValues, uses_diann: bool) -> Quantification | None:
     """Read the workflow's quantification stage, or ``None`` when it declares none."""
     if values["quantitation.run-label-free-quant"] == "true":
-        return Quantification(match_between_runs=bool(int(values["ionquant.mbr"])), method=None)
+        return Quantification(match_between_runs=bool(values.integer("ionquant.mbr")), method=None)
     if not uses_diann:
         return None
     options = values.get("diann.fragpipe.cmd-opts", values.get("diann.cmd-opts", ""))
+    strategy = values.integer("diann.quantification-strategy")
+    if strategy not in _DIANN_QUANT:
+        raise ParamsError(
+            f"FragPipe diann.quantification-strategy must be one of {sorted(_DIANN_QUANT)}, "
+            f"not {strategy}"
+        )
     return Quantification(
         match_between_runs="--reanalyse" in options,
-        method=_DIANN_QUANT[int(values["diann.quantification-strategy"])],
+        method=_DIANN_QUANT[strategy],
     )
 
 
@@ -361,10 +372,13 @@ def _workflow_charge_range(values: WorkflowValues) -> ChargeRange:
     """Read the precursor-charge bounds, which the workflow states only when overridden."""
     if values["msfragger.override_charge"] != "true":
         return ChargeRange(minimum=1, maximum=None)
-    return ChargeRange(
-        minimum=int(values["msfragger.misc.fragger.precursor-charge-lo"]),
-        maximum=int(values["msfragger.misc.fragger.precursor-charge-hi"]),
-    )
+    minimum = values.integer("msfragger.misc.fragger.precursor-charge-lo")
+    maximum = values.integer("msfragger.misc.fragger.precursor-charge-hi")
+    if minimum < 1 or maximum < 1:
+        raise ParamsError(
+            f"FragPipe precursor charges must be at least 1, not {minimum} to {maximum}"
+        )
+    return ChargeRange(minimum=minimum, maximum=maximum)
 
 
 def extract_params(source: Path | IO[bytes] | IO[str] | BytesIO) -> Parameters:
@@ -372,25 +386,23 @@ def extract_params(source: Path | IO[bytes] | IO[str] | BytesIO) -> Parameters:
 
     Mirrors ``proteobench.io.params.fragger.extract_params``. Narrows workflow
     entries to strings once, then passes exact values to independent derivations.
+
+    Raises:
+        ParamsError: The file is no FragPipe workflow, lacks an entry this parser reads, or
+            holds a value of the wrong kind, such as text where FragPipe writes a number.
     """
     content = read_text(source)
     workflow = _read_workflow(content)
     values = _workflow_values(workflow.records)
     fragpipe_version = workflow.fragpipe_version or _legacy_fragpipe_version(workflow.header)
 
-    precursor_tol, fragment_tol = _tolerances(
-        values["msfragger.precursor_mass_units"],
-        values["msfragger.precursor_mass_lower"],
-        values["msfragger.precursor_mass_upper"],
-        values["msfragger.fragment_mass_units"],
-        values["msfragger.fragment_mass_tolerance"],
-    )
+    precursor_tol, fragment_tol = _tolerances(values)
     uses_diann = values["diann.run-dia-nn"] == "true"
     fdrs = _workflow_identification(values, uses_diann)
     quantification = _workflow_quantification(values, uses_diann)
     charge_range = _workflow_charge_range(values)
-    digest_mass_lo = float(values["msfragger.misc.fragger.digest-mass-lo"])
-    digest_mass_hi = float(values["msfragger.misc.fragger.digest-mass-hi"])
+    digest_mass_lo = values.number("msfragger.misc.fragger.digest-mass-lo")
+    digest_mass_hi = values.number("msfragger.misc.fragger.digest-mass-hi")
     protein_inference = (
         f"ProteinProphet: {values['protein-prophet.cmd-opts']}"
         if values["protein-prophet.run-protein-prophet"] == "true"
@@ -407,13 +419,13 @@ def extract_params(source: Path | IO[bytes] | IO[str] | BytesIO) -> Parameters:
             values["msfragger.search_enzyme_name_1"],
             values["msfragger.search_enzyme_name_2"],
         ),
-        allowed_miscleavages=int(values["msfragger.allowed_missed_cleavage_1"]),
+        allowed_miscleavages=values.integer("msfragger.allowed_missed_cleavage_1"),
         semi_enzymatic=values["msfragger.num_enzyme_termini"] != "2",
         fixed_mods=_parse_fixed_mods(values["msfragger.table.fix-mods"]),
         variable_mods=_parse_variable_mods(values["msfragger.table.var-mods"]),
-        max_mods=int(values["msfragger.max_variable_mods_per_peptide"]),
-        min_peptide_length=int(values["msfragger.digest_min_length"]),
-        max_peptide_length=int(values["msfragger.digest_max_length"]),
+        max_mods=values.integer("msfragger.max_variable_mods_per_peptide"),
+        min_peptide_length=values.integer("msfragger.digest_min_length"),
+        max_peptide_length=values.integer("msfragger.digest_max_length"),
         precursor_mass_tolerance=precursor_tol,
         fragment_mass_tolerance=fragment_tol,
         ident_fdr_psm=fdrs.psm,

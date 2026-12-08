@@ -91,7 +91,7 @@ output naming.
 from apb2.api import Parameters, canonical_modification_names, parse_search_parameters
 ```
 
-`parse_search_parameters(path, software)` runs the parameter parser registered for `software`, matched case-insensitively, on one parameter file or a tuple of them and returns the typed `Parameters` record that `compiler.parameters` also holds. `canonical_modification_names()` maps each Unimod accession APB2 knows, such as `UNIMOD:4`, to its canonical name, here `Carbamidomethyl`.
+`parse_search_parameters(path, software)` runs the parameter parser registered for `software`, matched case-insensitively, on one parameter file or a tuple of them and returns the typed `Parameters` record that `compiler.parameters` also holds; a file it cannot parse raises `ParamsError`. `canonical_modification_names()` maps each Unimod accession APB2 knows, such as `UNIMOD:4`, to its canonical name, here `Carbamidomethyl`.
 
 ## Annotate samples
 
@@ -114,9 +114,7 @@ result = annotation.annotate()
 write_parsed_levels(result.parsed, Path("annotated.h5mu"))
 ```
 
-`AnnotationCompiler` loads and validates the SDRF or generic delimited source once. The returned parser is
-source-bound and can be parsed against several datasets, producing a separate dataset-bound
-annotation each time.
+`AnnotationCompiler.compile()` loads the SDRF or generic delimited source once, detects its format and checks that every SDRF row is label-free. The returned parser is source-bound and can be parsed against several datasets, producing a separate dataset-bound annotation each time. Each `parse()` checks the identifiers again: the prolfquapp key column, null or duplicate identifiers, and names that collide once sanitized.
 `parse(parsed)` raises before constructing an annotation when the selected policy is invalid—for
 example, when complete coverage was requested but cannot be met. `annotate()` uses the stored
 matches and does not recompute them, and returns an `AnnotationResult`: the annotated `parsed` and one coverage report per level.
@@ -218,10 +216,12 @@ numbers = level.layers["Intensity"].quantitative_values()
 ## Errors
 
 ```python
-from apb2.api import ConversionError, ResultIOError
+from apb2.api import ConversionError, ParamsError, ResultIOError
 ```
 
-Catch `ConversionError` for expected conversion failures from constructing a `ParseRuleCompiler`, `compile()` or `parse()`: unreadable parameter or rule files, inputs no rule accepts, values the selected rule rejects, and an effectively empty primary layer (with strict checks, any effectively empty layer). It is a `ValueError`; anything else that escapes is a defect.
+Catch `ConversionError` for expected conversion failures from constructing a `ParseRuleCompiler` or from `parse()`: parameter or rule files that do not parse, inputs no rule accepts, values the selected rule rejects, and an effectively empty primary layer (with strict checks, any effectively empty layer). It is a `ValueError`. `compile()` raises none. A parameter, result or rule file that does not exist raises `FileNotFoundError`. Anything else that escapes is a defect.
+
+Catch `ParamsError` from `parse_search_parameters()` for a parameter file that is not in the named software's format, is not UTF-8 text, lacks a field its parser reads or holds text where a number belongs. A malformed JSON file raises `json.JSONDecodeError` and values the `Parameters` schema rejects raise pydantic's `ValidationError`. Through `ParseRuleCompiler` all three arrive as `ConversionError`.
 
 Catch `ResultIOError` for expected result-format failures: an unsupported suffix, or an invalid in-memory or persisted result. Its message names the cause; the subclasses that carry it are APB2-internal.
 

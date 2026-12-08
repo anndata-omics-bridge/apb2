@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Literal, cast
 
-import yaml
 from pydantic import BaseModel, ConfigDict
 
 from apb2.parserV2.search_parameters.model import (
@@ -19,6 +18,7 @@ from apb2.parserV2.search_parameters.model import (
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     homogenize_paren_mods,
+    load_yaml,
     modifications,
     read_text,
     split_modifications,
@@ -117,7 +117,7 @@ def _try_load(source: _Source) -> SettingsFile | VersionsFile:
     text = read_text(source)
     if text.lstrip().startswith("{"):
         return SettingsFile(QuantmsSettings.model_validate(json.loads(text)))
-    payload: object = yaml.safe_load(text)
+    payload = load_yaml(text, "quantms")
     if not isinstance(payload, dict) or not isinstance(payload.get("Workflow"), dict):
         raise ParamsError("not a quantms versions file or params JSON")
     return _versions(cast("dict[str, object]", payload))

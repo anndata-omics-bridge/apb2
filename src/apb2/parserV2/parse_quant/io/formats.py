@@ -105,6 +105,16 @@ def read_parsed_levels(source: Path, level: ParsedLevelName | None = None) -> Pa
 
     Raises:
         ResultIOError: The result cannot be read, or has no such level.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import read_parsed_levels
+        >>> source = Path("results/maxquant_astral.h5mu")
+        >>> parsed = read_parsed_levels(source)  # doctest: +SKIP
+        >>> list(parsed.levels)  # doctest: +SKIP
+        ['peptidoform_ion', 'peptidoform', 'peptide', 'protein']
+        >>> list(read_parsed_levels(source, "protein").levels)  # doctest: +SKIP
+        ['protein']
     """
     return reader_for(result_format_for(source)).read(source, level)
 
@@ -112,9 +122,32 @@ def read_parsed_levels(source: Path, level: ParsedLevelName | None = None) -> Pa
 def write_parsed_levels(parsed: ParsedLevels, target: Path, var_name_prefix: bool = True) -> None:
     """Write a result and its compact APB JSON representation sidecar.
 
+    The suffix of ``target`` selects the format: ``.h5ad`` for one level, ``.h5mu``,
+    ``.parquet``, or ``.duckdb`` with ``pip install 'apb2[duckdb]'``. Once the result is
+    written, the sidecar is written beside it, at ``sidecar_path(target)``.
+
     ``var_name_prefix`` applies to ``.h5mu``: ``False`` keeps each modality's var index as
     written, named after a single String key, instead of prefixing it with the level
     (``pfi:``, ``prt:``). The other formats prefix nothing.
+
+    Args:
+        parsed: The result to write.
+        target: The result path; a Parquet result is a directory.
+        var_name_prefix: Whether an ``.h5mu`` prefixes var names with their level.
+
+    Raises:
+        ResultIOError: The suffix names no result format, the result is invalid or does not
+            fit the format, such as several levels for ``.h5ad``, or the DuckDB extra is not
+            installed.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import read_parsed_levels, sidecar_path, write_parsed_levels
+        >>> parsed = read_parsed_levels(Path("results/maxquant_astral.h5mu"))  # doctest: +SKIP
+        >>> target = Path("results/maxquant_astral.parquet")
+        >>> write_parsed_levels(parsed, target)  # doctest: +SKIP
+        >>> sidecar_path(target).exists()  # doctest: +SKIP
+        True
     """
     result_format = result_format_for(target)
     writer = (

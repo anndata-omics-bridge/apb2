@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 
+from apb2.api import ParamsError
 from apb2.parserV2.search_parameters.model import Parameters
 from apb2.parserV2.vendor_params.parsers.alphapept import extract_params as alphapept_extract
 from apb2.parserV2.vendor_params.parsers.wombat import extract_params as wombat_extract
 from parserV2.vendor_params import proteobench_params
 
 PROTEOBENCH_PARAMS = Path(__file__).resolve().parent / "params"
+# Other vendors' parameter files, which are no YAML document.
+DIANN_LOG = (PROTEOBENCH_PARAMS / "DIANN_1.7.16.log.txt").read_bytes()
+SPECTRONAUT_SETTINGS = (PROTEOBENCH_PARAMS / "Spectronaut_dynamic.txt").read_bytes()
 
 COMMON_FIELDS = [
     "software_name",
@@ -71,3 +76,57 @@ def test_wombat_matches_proteobench() -> None:
             "abundance_normalization_ions",
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        pytest.param(DIANN_LOG, "AlphaPept YAML parameter file", id="DIA-NN log"),
+        pytest.param(
+            SPECTRONAUT_SETTINGS, "AlphaPept YAML parameter file", id="Spectronaut settings"
+        ),
+        pytest.param(bytes(range(256)), "must be UTF-8 text", id="binary"),
+    ],
+)
+def test_an_alphapept_file_of_another_format_is_a_params_error(
+    payload: bytes, message: str
+) -> None:
+    """An input error, not a YAML ScannerError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        alphapept_extract(BytesIO(payload))
+
+
+def _wombat_with(setting: str, replacement: str) -> bytes:
+    """Rewrite the committed WOMBAT-P YAML so one setting line becomes ``replacement``."""
+    source = (PROTEOBENCH_PARAMS / "wombat_params.yaml").read_text(encoding="utf-8")
+    assert source.count(setting) == 1, f"wombat_params.yaml does not state {setting!r} once"
+    return source.replace(setting, replacement).encode()
+
+
+_WOMBAT_TOLERANCE = "precursor_mass_tolerance: 20 ppm"
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        pytest.param(DIANN_LOG, "WOMBAT-P YAML parameter file", id="DIA-NN log"),
+        pytest.param(
+            SPECTRONAUT_SETTINGS, "WOMBAT-P YAML parameter file", id="Spectronaut settings"
+        ),
+        pytest.param(
+            _wombat_with(_WOMBAT_TOLERANCE, "precursor_mass_tolerance: wide"),
+            "could not read mass tolerance",
+            id="tolerance text",
+        ),
+        pytest.param(
+            _wombat_with(_WOMBAT_TOLERANCE, "precursor_mass_tolerance: 20 kg"),
+            "must be ppm or Da",
+            id="tolerance unit",
+        ),
+        pytest.param(bytes(range(256)), "must be UTF-8 text", id="binary"),
+    ],
+)
+def test_a_malformed_wombat_file_is_a_params_error(payload: bytes, message: str) -> None:
+    """An input error, not a YAML ScannerError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        wombat_extract(BytesIO(payload))

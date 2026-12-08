@@ -5,6 +5,12 @@
 - **Breaking**, MSAngel rules 7 and ProlineStudio rules 5: the ion's `Proteins` (`fasta_accessions`) lists the accessions of every protein set the ion sheet lists it under, not of the best-ranked set only; `GSELQNYFTK/2`, under `P61221|ABCE1_HUMAN` and `Q03195|RLI1_YEAST`, lists both. `protein_assignment` stays `samesets_accessions` of the best-ranked set. New var columns `all_samesets_accessions` and `all_subsets_accessions`
 - Rule schema: `per_feature` takes `every_row`, the protein-list members of all a feature's rows, those `rank_rows` drops included. It may read a vendor column another entry resolves otherwise; it carries or feeds `fasta_accessions` and never `protein_assignment`. The plan snapshot names its raw column `<source>@every_row`
 - The `.apb.json` sidecar and the `--timings-output` file get the mode `open()` gives under the umask instead of `mkstemp`'s owner-only `0600`, so a file server running as another user reads them
+- `.h5ad` and `.h5mu` results create a missing output folder, as Parquet and DuckDB results already did; `apb2 convert --output results/x` no longer fails when `results/` does not exist
+- Every parameter parser raises `ParamsError` for a file that does not parse, is not UTF-8 text, lacks a field it reads or holds text where a number belongs; conversion reports it as `ConversionError` instead of a `KeyError`, `TypeError`, `ValueError`, `IndexError`, YAML, TOML, XML or Excel-reader traceback. Parsed values are unchanged. MaxQuant names a missing fragmentation entry: "mqpar msmsParamsArray has no FTMS entry"
+- A parameter-file error suggests `--software` only when APB2 chose the grammar itself, not when `--software` (`software=`) named it
+- `apb2.api` exports `ParamsError`, the error `parse_search_parameters` raises
+- Public API docstrings: arguments, return values, raised errors and an example for every `apb2.api` export
+- Documentation: a [quickstart](docs/quickstart.md), a contributing guide and a code of conduct
 
 ## 2026-12-02
 

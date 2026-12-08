@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from apb2.parserV2.search_parameters.model import MassTolerance, ModType, Parameters, Probability
+from apb2.parserV2.search_parameters.model import MassTolerance, ModType, Parameters
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     mapped_modifications,
+    number,
     read_lines,
     symmetric_tolerance,
     tolerance_unit,
+    whole_number,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
+
+_SOFTWARE = "i2MassChroQ"
 
 _MODIFICATIONS = {
     "57.02146@C": "C[Carbamidomethyl]",
@@ -27,7 +32,41 @@ _MODIFICATIONS = {
 }
 
 
-def _record(source: Path | IO[bytes] | IO[str]) -> dict[str, str]:
+@dataclass(frozen=True, slots=True)
+class ExportValues:
+    """An export's named text values; reading one the file lacks, or text where a number
+    belongs, is a ``ParamsError``."""
+
+    entries: dict[str, str]
+
+    def __getitem__(self, name: str) -> str:
+        if name not in self.entries:
+            raise ParamsError(f"i2MassChroQ parameter export lacks {name!r}")
+        return self.entries[name]
+
+    def get(self, name: str) -> str | None:
+        """The value, or ``None`` for an entry the export may leave out."""
+        return self.entries.get(name)
+
+    def number(self, name: str) -> float:
+        """The value of a required numeric entry."""
+        return number(self[name], _SOFTWARE, name)
+
+    def integer(self, name: str) -> int:
+        """The value of a required whole-number entry."""
+        return whole_number(self[name], _SOFTWARE, name)
+
+    def optional_number(self, name: str) -> float | None:
+        """The numeric value, or ``None`` for an entry that is absent or empty."""
+        raw = self.entries.get(name)
+        return number(raw, _SOFTWARE, name) if raw else None
+
+    def tokens(self, prefix: str) -> list[str]:
+        """The non-empty values of every entry whose name starts with ``prefix``."""
+        return [value for key, value in self.entries.items() if key.startswith(prefix) and value]
+
+
+def _record(source: Path | IO[bytes] | IO[str]) -> ExportValues:
     values: dict[str, str] = {}
     for line in read_lines(source):
         key, separator, value = line.partition("\t")
@@ -35,31 +74,17 @@ def _record(source: Path | IO[bytes] | IO[str]) -> dict[str, str]:
             values[key] = value.strip()
     if "i2MassChroQ_VERSION" not in values:
         raise ParamsError("not an i2MassChroQ parameter file")
-    return values
+    return ExportValues(values)
 
 
-def _probability(values: dict[str, str], key: str) -> Probability | None:
-    raw = values.get(key)
-    return float(raw) if raw else None
-
-
-def _tokens(values: dict[str, str], prefix: str) -> list[str]:
-    return [value for key, value in values.items() if key.startswith(prefix) and value]
-
-
-def _float_or_none(values: dict[str, str], key: str) -> float | None:
-    raw = values.get(key)
-    return float(raw) if raw else None
-
-
-def _xtandem(values: dict[str, str]) -> Parameters:
+def _xtandem(values: ExportValues) -> Parameters:
     precursor_unit = values["spectrum, parent monoisotopic mass error units"]
-    lower = -float(values["spectrum, parent monoisotopic mass error minus"])
-    upper = float(values["spectrum, parent monoisotopic mass error plus"])
-    fragment = float(values["spectrum, fragment monoisotopic mass error"])
+    lower = -values.number("spectrum, parent monoisotopic mass error minus")
+    upper = values.number("spectrum, parent monoisotopic mass error plus")
+    fragment = values.number("spectrum, fragment monoisotopic mass error")
     fragment_unit = values["spectrum, fragment monoisotopic mass error units"]
-    fixed = _tokens(values, "residue, modification mass")
-    variable = _tokens(values, "residue, potential modification mass")
+    fixed = values.tokens("residue, modification mass")
+    variable = values.tokens("residue, potential modification mass")
     if values.get("protein, quick acetyl") == "yes":
         variable.append("Acetyl(N-term)")
     missed_key = (
@@ -73,11 +98,11 @@ def _xtandem(values: dict[str, str]) -> Parameters:
         quantification_software="i2MassChroQ",
         quantification_software_version=values["i2MassChroQ_VERSION"],
         acquisition_method="DDA",
-        search_engine=values.get("AnalysisSoftware_name", "").replace("X! ", "X!"),
+        search_engine=(values.get("AnalysisSoftware_name") or "").replace("X! ", "X!"),
         search_engine_version=values.get("AnalysisSoftware_version"),
-        ident_fdr_psm=_probability(values, "psm_fdr"),
-        ident_fdr_peptide=_probability(values, "peptide_fdr"),
-        ident_fdr_protein=_probability(values, "protein_fdr"),
+        ident_fdr_psm=values.optional_number("psm_fdr"),
+        ident_fdr_peptide=values.optional_number("peptide_fdr"),
+        ident_fdr_protein=values.optional_number("protein_fdr"),
         enable_match_between_runs=values.get("mcq_mbr") == "T",
         precursor_mass_tolerance=symmetric_tolerance(lower, upper, precursor_unit),
         fragment_mass_tolerance=MassTolerance(
@@ -85,24 +110,37 @@ def _xtandem(values: dict[str, str]) -> Parameters:
         ),
         enzyme=values.get("protein, cleavage site"),
         semi_enzymatic=values.get("protein, cleavage semi") == "yes",
-        allowed_miscleavages=int(values[missed_key]),
+        allowed_miscleavages=values.integer(missed_key),
         fixed_mods=mapped_modifications(fixed, _MODIFICATIONS, ModType.fixed),
         variable_mods=mapped_modifications(variable, _MODIFICATIONS, ModType.variable),
-        max_precursor_charge=int(values["spectrum, maximum parent charge"]),
+        max_precursor_charge=values.integer("spectrum, maximum parent charge"),
     )
 
 
-def _sage_tolerance(raw: str) -> MassTolerance:
-    lower, upper, unit = raw.split()
-    return symmetric_tolerance(float(lower), float(upper), unit)
+def _sage_fields(values: ExportValues, name: str, count: int) -> list[str]:
+    """Split a Sage entry that states ``count`` space-separated fields."""
+    fields = values[name].split()
+    if len(fields) != count:
+        raise ParamsError(
+            f"i2MassChroQ {name} must hold {count} space-separated values, not {values[name]!r}"
+        )
+    return fields
 
 
-def _sage(values: dict[str, str]) -> Parameters:
-    minimum, maximum = (int(value) for value in values["sage_precursor_charge"].split())
-    fixed = values.get("sage_database_static_mods", "").split()
-    variable = values.get("sage_database_variable_mods", "").split()
-    restriction = values.get("sage_database_enzyme_restrict", "")
-    enzyme = values.get("sage_database_enzyme_cleave_at", "")
+def _sage_tolerance(values: ExportValues, name: str) -> MassTolerance:
+    lower, upper, unit = _sage_fields(values, name, 3)
+    return symmetric_tolerance(number(lower, _SOFTWARE, name), number(upper, _SOFTWARE, name), unit)
+
+
+def _sage(values: ExportValues) -> Parameters:
+    minimum, maximum = (
+        whole_number(value, _SOFTWARE, "sage_precursor_charge")
+        for value in _sage_fields(values, "sage_precursor_charge", 2)
+    )
+    fixed = (values.get("sage_database_static_mods") or "").split()
+    variable = (values.get("sage_database_variable_mods") or "").split()
+    restriction = values.get("sage_database_enzyme_restrict") or ""
+    enzyme = values.get("sage_database_enzyme_cleave_at") or ""
     if restriction:
         enzyme = f"{enzyme}|{restriction}"
     return Parameters(
@@ -113,31 +151,36 @@ def _sage(values: dict[str, str]) -> Parameters:
         acquisition_method="DDA",
         search_engine="Sage",
         search_engine_version=values.get("AnalysisSoftware_version") or values.get("sage_version"),
-        ident_fdr_psm=_probability(values, "psm_fdr"),
-        ident_fdr_peptide=_probability(values, "peptide_fdr"),
-        ident_fdr_protein=_probability(values, "protein_fdr"),
+        ident_fdr_psm=values.optional_number("psm_fdr"),
+        ident_fdr_peptide=values.optional_number("peptide_fdr"),
+        ident_fdr_protein=values.optional_number("protein_fdr"),
         enable_match_between_runs=values.get("mcq_mbr") == "T",
-        precursor_mass_tolerance=_sage_tolerance(values["sage_precursor_tol"]),
-        fragment_mass_tolerance=_sage_tolerance(values["sage_fragment_tol"]),
+        precursor_mass_tolerance=_sage_tolerance(values, "sage_precursor_tol"),
+        fragment_mass_tolerance=_sage_tolerance(values, "sage_fragment_tol"),
         enzyme=enzyme,
         semi_enzymatic=False,
-        allowed_miscleavages=int(values["sage_database_enzyme_missed_cleavages"]),
-        min_peptide_length=int(values["sage_database_enzyme_min_len"]),
-        max_peptide_length=int(values["sage_database_enzyme_max_len"]),
+        allowed_miscleavages=values.integer("sage_database_enzyme_missed_cleavages"),
+        min_peptide_length=values.integer("sage_database_enzyme_min_len"),
+        max_peptide_length=values.integer("sage_database_enzyme_max_len"),
         fixed_mods=mapped_modifications(fixed, _MODIFICATIONS, ModType.fixed),
         variable_mods=mapped_modifications(variable, _MODIFICATIONS, ModType.variable),
-        max_mods=int(values["sage_database_max_variable_mods"]),
+        max_mods=values.integer("sage_database_max_variable_mods"),
         min_precursor_charge=minimum,
         max_precursor_charge=maximum,
-        min_fragment_mz=_float_or_none(values, "sage_database_fragment_min_mz"),
-        max_fragment_mz=_float_or_none(values, "sage_database_fragment_max_mz"),
+        min_fragment_mz=values.optional_number("sage_database_fragment_min_mz"),
+        max_fragment_mz=values.optional_number("sage_database_fragment_max_mz"),
     )
 
 
 def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
-    """Parse one i2MassChroQ parameter export."""
+    """Parse one i2MassChroQ parameter export.
+
+    Raises:
+        ParamsError: The file is no i2MassChroQ export, lacks an entry the search engine's
+            settings need, or holds text where a number belongs.
+    """
     values = _record(source)
-    engine = re.sub(r"\s+", "", values.get("AnalysisSoftware_name", "")).lower()
+    engine = re.sub(r"\s+", "", values.get("AnalysisSoftware_name") or "").lower()
     if engine == "x!tandem":
         return _xtandem(values)
     if engine == "sage":

@@ -17,12 +17,15 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     automatic_tolerance,
     homogenize_paren_mods,
     modifications,
+    number,
     read_lines,
     required_settings_value,
     settings_value,
     split_modifications,
     tolerance_unit,
+    whole_number,
 )
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 _Source = Path | IO[bytes] | IO[str]
 
@@ -63,9 +66,12 @@ def _homogenize_mods(raw_mods: str | None, mod_type: ModType) -> list[SearchedMo
     )
 
 
-def _qvalue(raw: str | None) -> Probability | None:
+def _qvalue(lines: list[str], term: str) -> Probability | None:
     """Read a Spectronaut q-value cutoff, which uses a locale decimal comma in some exports."""
-    return None if raw is None else float(raw.replace(",", "."))
+    raw = settings_value(lines, term)
+    if raw is None:
+        return None
+    return number(raw.replace(",", "."), "Spectronaut", term.removesuffix(":"))
 
 
 def _anchored_value(lines: list[str], term: str) -> str | None:
@@ -81,14 +87,22 @@ def _required(lines: list[str], term: str) -> str:
     return required_settings_value(lines, term, software="Spectronaut")
 
 
+def _required_whole_number(lines: list[str], term: str) -> int:
+    """Read a whole-number Spectronaut setting the parser cannot proceed without."""
+    return whole_number(_required(lines, term), "Spectronaut", term.removesuffix(":"))
+
+
 def _peptide_charge_range(lines: list[str]) -> tuple[int | None, int | None]:
     """Read either Spectronaut's scalar charge or its enabled min/max range."""
     charge_raw = settings_value(lines, "Peptide Charge:")
     if charge_raw is None or charge_raw == "False":
         return None, None
     if charge_raw == "True":
-        return int(_required(lines, "Min Charge:")), int(_required(lines, "Max Charge:"))
-    charge = int(charge_raw)
+        return (
+            _required_whole_number(lines, "Min Charge:"),
+            _required_whole_number(lines, "Max Charge:"),
+        )
+    charge = whole_number(charge_raw, "Spectronaut", "Peptide Charge")
     return charge, charge
 
 
@@ -117,8 +131,16 @@ def _extract_tolerances(
     if ms1 is None or ms2 is None:
         return None, None
     return (
-        MassTolerance(mode="absolute", value=float(ms1), unit=tolerance_unit(unit)),
-        MassTolerance(mode="absolute", value=float(ms2), unit=tolerance_unit(unit)),
+        MassTolerance(
+            mode="absolute",
+            value=number(ms1, "Spectronaut", f"MS1 Tolerance ({unit})"),
+            unit=tolerance_unit(unit),
+        ),
+        MassTolerance(
+            mode="absolute",
+            value=number(ms2, "Spectronaut", f"MS2 Tolerance ({unit})"),
+            unit=tolerance_unit(unit),
+        ),
     )
 
 
@@ -164,20 +186,27 @@ def extract_params(source: _Source) -> Parameters:
     lines = read_lines(source, strip=True)
     vendor = settings_value(lines, "Vendor:")
     if vendor not in _VENDOR_SYSTEM_MAP:
-        raise ValueError(
-            f"unknown Spectronaut vendor: {vendor!r}; expected one of {sorted(_VENDOR_SYSTEM_MAP)}"
+        raise ParamsError(
+            f"not a Spectronaut settings export: unknown vendor {vendor!r}; "
+            f"expected one of {sorted(_VENDOR_SYSTEM_MAP)}"
         )
     system = _VENDOR_SYSTEM_MAP[vendor]
 
-    software_version = lines[0].split()[1]
+    header = lines[0].split()
+    if len(header) < 2:
+        raise ParamsError(
+            "not a Spectronaut settings export: the first line must read "
+            f"'Spectronaut <version>', not {lines[0]!r}"
+        )
+    software_version = header[1]
 
     # Strip tree-drawing characters present in some Spectronaut exports.
     lines = [re.sub(r"^[\s│├─└]*", "", line).strip() for line in lines]
 
     precursor_tol, fragment_tol = _extract_tolerances(lines, system)
 
-    ident_psm = _qvalue(settings_value(lines, "Precursor Qvalue Cutoff:"))
-    ident_protein = _qvalue(settings_value(lines, "Protein Qvalue Cutoff (Experiment):"))
+    ident_psm = _qvalue(lines, "Precursor Qvalue Cutoff:")
+    ident_protein = _qvalue(lines, "Protein Qvalue Cutoff (Experiment):")
 
     min_z, max_z = _peptide_charge_range(lines)
 
@@ -193,15 +222,15 @@ def extract_params(source: _Source) -> Parameters:
         fragment_mass_tolerance=fragment_tol,
         enzyme=settings_value(lines, "Enzymes / Cleavage Rules:"),
         semi_enzymatic=settings_value(lines, "Digest Type:") != "Specific",
-        allowed_miscleavages=int(_required(lines, "Missed Cleavages:")),
-        max_peptide_length=int(_required(lines, "Max Peptide Length:")),
-        min_peptide_length=int(_required(lines, "Min Peptide Length:")),
+        allowed_miscleavages=_required_whole_number(lines, "Missed Cleavages:"),
+        max_peptide_length=_required_whole_number(lines, "Max Peptide Length:"),
+        min_peptide_length=_required_whole_number(lines, "Min Peptide Length:"),
         fixed_mods=_homogenize_mods(settings_value(lines, "Fixed Modifications:"), ModType.fixed),
         # Anchored: "Variable Modifications:" also appears inside longer setting names.
         variable_mods=_homogenize_mods(
             _anchored_value(lines, "Variable Modifications:"), ModType.variable
         ),
-        max_mods=int(_required(lines, "Max Variable Modifications:")),
+        max_mods=_required_whole_number(lines, "Max Variable Modifications:"),
         min_precursor_charge=min_z,
         max_precursor_charge=max_z,
         scan_window=settings_value(lines, "XIC IM Extraction Window:"),

@@ -8,7 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from apb2.api import ConversionError, ParamsError, ParseRuleCompiler
+from apb2.parserV2.compile import GRAMMAR_HINT, ParameterFile
 from apb2.parserV2.vendor_params.parsers.maxquant import extract_params
+from parserV2.fixtures import committed_sample
 from parserV2.vendor_params import proteobench_params
 
 PROTEOBENCH_PARAMS = Path(__file__).resolve().parent / "params"
@@ -114,3 +117,72 @@ def test_empty_enzymes_parse_as_missing(spelling: str) -> None:
     params = extract_params(_mqpar_with_empty("enzymes", spelling))
 
     assert params.enzyme is None
+
+
+def _mqpar_with(field: str, replacement: str) -> io.StringIO:
+    """Rewrite the base mqpar so one populated element becomes ``replacement``."""
+    source = (PROTEOBENCH_PARAMS / _BASE_MQPAR).read_text(encoding="utf-8")
+    replaced, count = re.subn(
+        rf"<{field}>.*?</{field}>", replacement, source, count=1, flags=re.DOTALL
+    )
+    assert count == 1, f"base mqpar does not contain a populated <{field}>"
+    return io.StringIO(replaced)
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement", "message"),
+    [
+        ("maxMissedCleavages", "", "no maxMissedCleavages field"),
+        ("enzymes", "", "no enzymes field"),
+        ("fixedModifications", "", "no fixedModifications field"),
+        ("msmsParamsArray", "", "msmsParamsArray must be a list"),
+        ("peptideFdr", "<peptideFdr>abc</peptideFdr>", "peptideFdr must be a number"),
+        (
+            "maxMissedCleavages",
+            "<maxMissedCleavages>two</maxMissedCleavages>",
+            "maxMissedCleavages must be a whole number",
+        ),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(
+    field: str, replacement: str, message: str
+) -> None:
+    """An input error, not a KeyError, TypeError or ValueError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(_mqpar_with(field, replacement))
+
+
+def test_a_truncated_file_is_a_params_error() -> None:
+    source = (PROTEOBENCH_PARAMS / _BASE_MQPAR).read_text(encoding="utf-8")
+
+    with pytest.raises(ParamsError, match=r"not a MaxQuant mqpar\.xml"):
+        extract_params(io.StringIO(source[: len(source) // 2]))
+
+
+def test_a_missing_fragmentation_entry_is_named() -> None:
+    with pytest.raises(ParamsError, match="msmsParamsArray has no CID2 entry"):
+        extract_params(PROTEOBENCH_PARAMS / _BASE_MQPAR, ms2frac="CID2")
+
+
+def test_conversion_reports_a_malformed_mqpar_as_a_conversion_error(tmp_path: Path) -> None:
+    mqpar = tmp_path / "mqpar.xml"
+    mqpar.write_text(_mqpar_with("maxMissedCleavages", "").getvalue(), encoding="utf-8")
+
+    with pytest.raises(ConversionError, match="no maxMissedCleavages field"):
+        ParameterFile.read(mqpar, "maxquant", "")
+
+
+@pytest.mark.parametrize(("software", "hinted"), [(None, True), ("maxquant", False)])
+def test_the_grammar_hint_appears_only_when_the_grammar_was_guessed(
+    tmp_path: Path, software: str | None, hinted: bool
+) -> None:
+    data = committed_sample("maxquant_peptides")
+    assert data is not None
+    mqpar = tmp_path / "mqpar.xml"
+    mqpar.write_text(_mqpar_with("maxMissedCleavages", "").getvalue(), encoding="utf-8")
+
+    with pytest.raises(ConversionError) as raised:
+        ParseRuleCompiler.detect(data, mqpar, software=software)
+
+    assert "no maxMissedCleavages field" in str(raised.value)
+    assert (GRAMMAR_HINT in str(raised.value)) is hinted

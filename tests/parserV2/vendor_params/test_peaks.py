@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
+from apb2.api import ParamsError
 from apb2.parserV2.vendor_params.parsers.peaks import extract_params
 from parserV2.vendor_params import proteobench_params
 
@@ -118,8 +120,71 @@ def test_peaks_matches_proteobench(txt_name: str) -> None:
     ],
 )
 def test_peaks_rejects_malformed_stated_settings(settings: str, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises((ParamsError, ValidationError), match=message):
         extract_params(StringIO(settings))
+
+
+def _peaks_with(setting: str, replacement: str) -> bytes:
+    """Rewrite the committed PEAKS report so one stated setting becomes ``replacement``."""
+    source = (PROTEOBENCH_PARAMS / "PEAKS_parameters.txt").read_text(encoding="utf-8")
+    assert source.count(setting) == 1, f"PEAKS_parameters.txt does not state {setting!r} once"
+    return source.replace(setting, replacement).encode()
+
+
+_PRECURSOR_MZ = "Precursor M/Z between: 300,1400"
+_PRECURSOR_TOLERANCE = "Precursor Mass Error Tolerance: Auto Detected"
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        pytest.param(
+            _peaks_with(_PRECURSOR_MZ, "Precursor M/Z between: abc,1400"),
+            "Precursor M/Z between.*integer range",
+            id="m/z text",
+        ),
+        pytest.param(
+            _peaks_with(_PRECURSOR_MZ, "Precursor M/Z between: 300.5,1400"),
+            "Precursor M/Z between.*integer range",
+            id="m/z decimal",
+        ),
+        pytest.param(
+            _peaks_with(_PRECURSOR_MZ, "Precursor M/Z between: 300"),
+            "Precursor M/Z between.*integer range",
+            id="m/z one bound",
+        ),
+        pytest.param(
+            _peaks_with(_PRECURSOR_TOLERANCE, "Precursor Mass Error Tolerance: wide"),
+            "could not read mass tolerance",
+            id="tolerance text",
+        ),
+        pytest.param(
+            _peaks_with(_PRECURSOR_TOLERANCE, "Precursor Mass Error Tolerance: 10.00furlongs"),
+            "must be ppm or Da",
+            id="tolerance unit",
+        ),
+        pytest.param(
+            _peaks_with("Max Missed Cleavage: 1", "Max Missed Cleavage: one"),
+            "requires an integer",
+            id="missed cleavages text",
+        ),
+        pytest.param(
+            _peaks_with("Peptide FDR: 1.0%", "Peptide FDR: one%"),
+            "invalid FDR",
+            id="FDR text",
+        ),
+        pytest.param(
+            _peaks_with("Match Between Run: Yes", "Match Between Run: maybe"),
+            "requires Yes or No",
+            id="MBR maybe",
+        ),
+        pytest.param(bytes(range(256)), "must be UTF-8 text", id="binary"),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(payload: bytes, message: str) -> None:
+    """An input error, not a ValueError or IndexError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(BytesIO(payload))
 
 
 def test_peaks_reads_diapasef_report_without_peptide_or_protein_fdr() -> None:

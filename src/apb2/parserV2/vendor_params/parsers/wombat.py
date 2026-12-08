@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import IO
 
-import yaml
 from pydantic import BaseModel, ConfigDict
 
 from apb2.parserV2.search_parameters.model import ModType, Parameters
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    load_yaml,
     modifications,
     read_text,
     split_modifications,
@@ -78,7 +78,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
 
     Mirrors ``proteobench.io.params.wombat.extract_params``.
     """
-    record = _WombatDocument.model_validate(yaml.safe_load(read_text(source)))
+    record = _WombatDocument.model_validate(load_yaml(read_text(source), "WOMBAT-P"))
     parameters = record.params
 
     return Parameters(

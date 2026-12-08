@@ -116,45 +116,85 @@ class Parameters(_Strict):
     """Proteomics search-parameter record with typed fields."""
 
     software_name: str | None = None
+    """The software that wrote the parameter file."""
     software_version: str | None = None
+    """The software's version as the file records it."""
     quantification_software: str | None = None
+    """The software that quantified the results, where the file names one, such as DIA-NN
+    run inside a FragPipe workflow; rule detection then also considers its result rules."""
     quantification_software_version: str | None = None
+    """The quantification software's version."""
     acquisition_method: AcquisitionMethod = "unknown"
+    """The acquisition method: ``DDA``, ``DIA`` or ``unknown``."""
     search_engine: str | None = None
+    """The engine that identified the spectra, such as Andromeda in MaxQuant or MSFragger in
+    FragPipe."""
     search_engine_version: str | None = None
+    """The search engine's version."""
     ident_fdr_psm: Probability | None = None
+    """The false discovery rate threshold for PSMs, between 0 and 1."""
     ident_fdr_peptide: Probability | None = None
+    """The false discovery rate threshold for peptides, between 0 and 1."""
     ident_fdr_protein: Probability | None = None
+    """The false discovery rate threshold for proteins, between 0 and 1."""
     enable_match_between_runs: bool | None = None
+    """Whether match-between-runs was on."""
     precursor_mass_tolerance: MassTolerance | None = None
+    """The precursor mass tolerance."""
     fragment_mass_tolerance: MassTolerance | None = None
+    """The fragment mass tolerance."""
     enzyme: str | None = None
+    """The protease as the software names it, such as ``Trypsin/P``."""
     semi_enzymatic: bool | None = None
+    """Whether one peptide terminus may lie outside an enzyme cleavage site."""
     allowed_miscleavages: NonNegativeInt | None = None
+    """The maximum number of missed cleavages per peptide."""
     min_peptide_length: NonNegativeInt | None = None
+    """The shortest peptide searched, in residues."""
     max_peptide_length: NonNegativeInt | None = None
+    """The longest peptide searched, in residues."""
     fixed_mods: list[SearchedModification] = Field(default_factory=list)
+    """The fixed modifications searched."""
     variable_mods: list[SearchedModification] = Field(default_factory=list)
+    """The variable modifications searched."""
     max_mods: NonNegativeInt | None = None
+    """The maximum number of variable modifications per peptide."""
     min_precursor_charge: PositiveInt | None = None
+    """The lowest precursor charge searched."""
     max_precursor_charge: PositiveInt | None = None
+    """The highest precursor charge searched."""
     min_precursor_mz: NonNegativeFloat | None = None
+    """The lowest precursor m/z searched."""
     max_precursor_mz: NonNegativeFloat | None = None
+    """The highest precursor m/z searched."""
     min_fragment_mz: NonNegativeFloat | None = None
+    """The lowest fragment m/z searched."""
     max_fragment_mz: NonNegativeFloat | None = None
+    """The highest fragment m/z searched."""
     quantification_method: str | None = None
+    """The quantification method as the software names it, such as
+    ``QuantUMS high-precision``."""
     # Whether the quantification step merged a peptidoform's charge states into one value.
     # This decides the quantification *level* of the result table, not just its content: a
     # charge-collapsed export is peptidoform-level even when the tool's file carries a
     # charge column (Sage writes -1 there). Parsing rules gate level availability on it.
     combine_charge_states: bool | None = None
+    """Whether quantification merged a peptidoform's charge states into one value; rules use
+    it to tell an ion-level table from a peptidoform-level one."""
     protein_inference: str | None = None
+    """The protein inference setting as the software names it."""
     abundance_normalization_ions: str | bool | None = None
+    """The abundance normalization setting as the software reports it: its text, or a
+    Boolean where the file holds an on/off switch."""
     predictors_library: str | None = None
+    """Where the spectral library's predicted values come from, as the software reports
+    it, such as ``AlphaPeptDeep``."""
     # Two vendors report unrelated quantities here: DIA-NN a scan-window radius in scans,
     # Spectronaut an ion-mobility extraction window that can read "Dynamic". Splitting them into
     # two fields is an open schema question; the union is deliberate until it is answered.
     scan_window: NonNegativeInt | str | None = None
+    """DIA-NN's scan-window radius in scans, or Spectronaut's ion-mobility extraction
+    window, which can read ``Dynamic``."""
 
     @field_validator(
         "software_name",

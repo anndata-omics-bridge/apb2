@@ -16,8 +16,11 @@ from apb2.parserV2.search_parameters.model import (
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     homogenize_paren_mods,
     modifications,
+    number,
     split_modifications,
+    whole_number,
 )
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 XmlValue = str | dict[str, "XmlValue"] | list["XmlValue"] | None
 FlatValue = str | None
@@ -83,10 +86,13 @@ def _read_element(element: ET.Element) -> XmlValue:
 
 
 def _read_xml(source: Path | IO[bytes] | IO[str]) -> dict[str, XmlValue]:
-    tree = ET.parse(source)
+    try:
+        tree = ET.parse(source)
+    except ET.ParseError as error:
+        raise ParamsError(f"not a MaxQuant mqpar.xml: {error}") from error
     parsed = _read_element(tree.getroot())
     if not isinstance(parsed, dict):
-        raise ValueError("mqpar root did not parse to a mapping")
+        raise ParamsError("mqpar root did not parse to a mapping")
     return parsed
 
 
@@ -136,16 +142,16 @@ def _values_under(document: FlatDocument, *path: str) -> list[FlatValue]:
 def _text(value: FlatValue, field: str) -> str:
     """Return one text value; an empty mqpar element carries none."""
     if value is None:
-        raise TypeError(f"MaxQuant {field} must contain one text value")
+        raise ParamsError(f"MaxQuant {field} must contain one text value")
     return value
 
 
 def _single_text(values: list[FlatValue], field: str) -> str:
     """Return the one text value a scalar mqpar field must declare exactly once."""
     if not values:
-        raise KeyError(f"MaxQuant parameters contain no {field} field")
+        raise ParamsError(f"MaxQuant parameters contain no {field} field")
     if len(values) != 1:
-        raise TypeError(f"MaxQuant {field} must contain one text value")
+        raise ParamsError(f"MaxQuant {field} must contain one text value")
     return _text(values[0], field)
 
 
@@ -157,7 +163,7 @@ def _joined_text(values: list[FlatValue], field: str) -> str:
     yields the empty string. A wholly absent element is a different fact and stays an error.
     """
     if not values:
-        raise KeyError(f"MaxQuant parameters contain no {field} field")
+        raise ParamsError(f"MaxQuant parameters contain no {field} field")
     if len(values) == 1 and values[0] is None:
         return ""
     return ",".join(_text(value, field) for value in values)
@@ -185,8 +191,8 @@ def _optional_group_entry(document: FlatDocument, group: str, entry: str) -> str
     if group_values == [None]:
         return None
     if not group_values:
-        raise KeyError(f"MaxQuant parameters contain no {group} field")
-    raise TypeError(f"MaxQuant {group} must contain one {entry} value")
+        raise ParamsError(f"MaxQuant parameters contain no {group} field")
+    raise ParamsError(f"MaxQuant {group} must contain one {entry} value")
 
 
 def _msms_field(document: FlatDocument, name: str) -> str:
@@ -198,10 +204,10 @@ def _tolerance_pair(document: FlatDocument) -> tuple[MassTolerance, MassToleranc
     """Build precursor (ppm) and fragment (ppm/Da) tolerances from the flattened mqpar."""
     precursor = MassTolerance(
         mode="absolute",
-        value=float(_group_field(document, "mainSearchTol")),
+        value=number(_group_field(document, "mainSearchTol"), "MaxQuant", "mainSearchTol"),
         unit="ppm",
     )
-    frag_value = float(_msms_field(document, "MatchTolerance"))
+    frag_value = number(_msms_field(document, "MatchTolerance"), "MaxQuant", "MatchTolerance")
     # mqpar writes this as the attribute text "true"/"false", and bool("false") is True.
     in_ppm = _msms_field(document, "MatchToleranceInPpm").lower() == "true"
     fragment = MassTolerance(mode="absolute", value=frag_value, unit="ppm" if in_ppm else "Da")
@@ -213,8 +219,8 @@ def _min_peptide_length(document: FlatDocument) -> int:
     for field in ("minPepLen", "minPeptideLength"):
         values = _values_under(document, field)
         if values:
-            return int(_single_text(values, field))
-    raise KeyError("MaxQuant parameters contain no minimum peptide length field")
+            return whole_number(_single_text(values, field), "MaxQuant", field)
+    raise ParamsError("MaxQuant parameters contain no minimum peptide length field")
 
 
 def _mods_for_version(
@@ -250,43 +256,53 @@ def extract_params(
     fragmentation method must be selected explicitly (``"FTMS"`` by
     default) because mqpar.xml carries one entry per fragmentation
     method.
+
+    Raises:
+        ParamsError: The file is no mqpar.xml, lacks a field this parser reads, or holds a
+            value of the wrong kind, such as text where MaxQuant writes a number.
     """
     record = _read_xml(source)
     msms_params_array = record.get("msmsParamsArray")
     if not isinstance(msms_params_array, list):
-        raise ValueError("mqpar msmsParamsArray must be a list")
+        raise ParamsError("mqpar msmsParamsArray must be a list")
     selected_params: list[XmlValue] = []
     for entry in msms_params_array:
         if not isinstance(entry, dict):
-            raise ValueError("mqpar msmsParamsArray entries must be mappings")
+            raise ParamsError("mqpar msmsParamsArray entries must be mappings")
         params = entry.get("msmsParams")
         if not isinstance(params, dict):
-            raise ValueError("mqpar msmsParams entry must be a mapping")
+            raise ParamsError("mqpar msmsParams entry must be a mapping")
         if params.get("Name") == ms2frac:
             selected_params.append(entry)
+    if not selected_params:
+        raise ParamsError(f"mqpar msmsParamsArray has no {ms2frac} entry")
     record["msmsParamsArray"] = selected_params
     document = _flat_document(record)
 
     version = _field(document, "maxQuantVersion")
     precursor_tolerance, fragment_tolerance = _tolerance_pair(document)
-    enzyme_mode = int(_group_field(document, "enzymeMode"))
+    enzyme_mode = whole_number(_group_field(document, "enzymeMode"), "MaxQuant", "enzymeMode")
     fixed_mods, variable_mods = _mods_for_version(document, version)
 
     return Parameters(
         software_name="MaxQuant",
         software_version=version,
         search_engine="Andromeda",
-        ident_fdr_psm=float(_field(document, "peptideFdr")),
-        ident_fdr_protein=float(_field(document, "proteinFdr")),
+        ident_fdr_psm=number(_field(document, "peptideFdr"), "MaxQuant", "peptideFdr"),
+        ident_fdr_protein=number(_field(document, "proteinFdr"), "MaxQuant", "proteinFdr"),
         enable_match_between_runs=_field(document, "matchBetweenRuns").lower() == "true",
         precursor_mass_tolerance=precursor_tolerance,
         fragment_mass_tolerance=fragment_tolerance,
         enzyme=_optional_group_entry(document, "enzymes", "string"),
         semi_enzymatic=enzyme_mode != 0,
-        allowed_miscleavages=int(_group_field(document, "maxMissedCleavages")),
+        allowed_miscleavages=whole_number(
+            _group_field(document, "maxMissedCleavages"), "MaxQuant", "maxMissedCleavages"
+        ),
         min_peptide_length=_min_peptide_length(document),
         fixed_mods=fixed_mods,
         variable_mods=variable_mods,
-        max_mods=int(_group_field(document, "maxNmods")),
-        max_precursor_charge=int(_group_field(document, "maxCharge")),
+        max_mods=whole_number(_group_field(document, "maxNmods"), "MaxQuant", "maxNmods"),
+        max_precursor_charge=whole_number(
+            _group_field(document, "maxCharge"), "MaxQuant", "maxCharge"
+        ),
     )

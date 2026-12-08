@@ -49,7 +49,23 @@ _EMBEDDED_JSON_FIELDS = frozenset(
 
 
 def sidecar_path(artifact: Path) -> Path:
-    """Return the representation path adjacent to one scientific artifact."""
+    """Return the representation path adjacent to one scientific artifact.
+
+    ``write_parsed_levels()`` writes a result's compact JSON representation there: the
+    artifact's name with ``.apb.json`` appended, in the same folder.
+
+    Args:
+        artifact: A result path, such as ``results/protein.h5ad``.
+
+    Returns:
+        The sidecar path; neither file needs to exist.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import sidecar_path
+        >>> sidecar_path(Path("results/protein.h5ad")).as_posix()
+        'results/protein.h5ad.apb.json'
+    """
     return artifact.with_name(f"{artifact.name}{SIDECAR_SUFFIX}")
 
 

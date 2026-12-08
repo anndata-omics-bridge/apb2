@@ -22,6 +22,7 @@ from apb2.parserV2.parse_quant.io.json_representation import sidecar_path
 from apb2.parserV2.parse_quant.io.uns_json import UnsJsonCodec
 from apb2.parserV2.parse_quant.parser import LevelParseTimings
 from apb2.parserV2.search_parameters.model import Parameters
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 from apb2.parserV2.vendor_params.parsers.shared.unimod import UNIMOD_REGISTRY
 from apb2.parserV2.vendor_params.registry import parse_params as parse_search_parameters
 from apb2.parserV2.vendor_parse_rules.catalog import (
@@ -36,7 +37,20 @@ from apb2.parserV2.vendor_parse_rules.schema.roles import VAR_ROLES
 
 
 def canonical_modification_names() -> Mapping[str, str]:
-    """Return canonical modification names keyed by Unimod accession."""
+    """Return canonical modification names keyed by Unimod accession.
+
+    The mapping covers the modifications in APB2's bundled Unimod registry.
+
+    Returns:
+        A read-only mapping from accession, such as ``UNIMOD:4``, to canonical name, such as
+        ``Carbamidomethyl``.
+
+    Example:
+        >>> from apb2.api import canonical_modification_names
+        >>> names = canonical_modification_names()
+        >>> names["UNIMOD:4"], names["UNIMOD:35"]
+        ('Carbamidomethyl', 'Oxidation')
+    """
     return UNIMOD_REGISTRY.names_by_accession()
 
 
@@ -52,6 +66,7 @@ __all__ = [
     "LevelHierarchy",
     "LevelParseTimings",
     "Parameters",
+    "ParamsError",
     "ParseRuleCompiler",
     "ParsedLevel",
     "ParsedLevels",

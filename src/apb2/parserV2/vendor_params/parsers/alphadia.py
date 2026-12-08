@@ -27,6 +27,7 @@ from apb2.parserV2.search_parameters.model import (
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     automatic_tolerance,
     modifications,
+    number,
     read_lines,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
@@ -51,9 +52,15 @@ _MODIFICATION_DELIMITER = ";"
 _ENZYME_MAP = {"trypsin": "Trypsin", "trypsin/p": "Trypsin/P"}
 
 
-def _count(value: str | None) -> int | None:
-    """Read an integer setting AlphaDIA prints as text."""
-    return None if value is None else int(float(value.strip()))
+def _count(scalars: dict[str, str], key: str) -> int | None:
+    """Read an integer setting AlphaDIA prints as text; a decimal is truncated."""
+    value = scalars.get(key)
+    if value is None:
+        return None
+    try:
+        return int(float(value.strip()))
+    except (ValueError, OverflowError) as error:
+        raise ParamsError(f"AlphaDIA {key} must be a whole number, not {value!r}") from error
 
 
 def _clean(line: str) -> str:
@@ -118,7 +125,7 @@ def _ppm(value: str) -> MassTolerance:
     """
     text = value.strip()
     if not _FLOAT_RE.fullmatch(text):
-        raise ValueError(f"AlphaDIA ppm tolerance must be numeric, got {value!r}")
+        raise ParamsError(f"AlphaDIA ppm tolerance must be numeric, got {value!r}")
     numeric = abs(float(text))
     if numeric == 0:
         return automatic_tolerance()
@@ -164,7 +171,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         raise ParamsError("no AlphaDIA version banner found; not an AlphaDIA run log")
 
     raw_fdr = scalars.get("fdr")
-    fdr = None if raw_fdr is None else float(raw_fdr.strip())
+    fdr = None if raw_fdr is None else number(raw_fdr.strip(), "AlphaDIA", "fdr")
     length = ranges.get("precursor_len")
     charge = ranges.get("precursor_charge")
     mbr = scalars.get("mbr_step_enabled")
@@ -185,12 +192,12 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         ),
         fragment_mass_tolerance=(None if fragment_tolerance is None else _ppm(fragment_tolerance)),
         enzyme=_ENZYME_MAP.get(scalars.get("enzyme", "").strip().lower(), scalars.get("enzyme")),
-        allowed_miscleavages=_count(scalars.get("missed_cleavages")),
+        allowed_miscleavages=_count(scalars, "missed_cleavages"),
         min_peptide_length=length[0] if length else None,
         max_peptide_length=length[1] if length else None,
         fixed_mods=_homogenize_mods(scalars.get("fixed_modifications"), ModType.fixed),
         variable_mods=_homogenize_mods(scalars.get("variable_modifications"), ModType.variable),
-        max_mods=_count(scalars.get("max_var_mod_num")),
+        max_mods=_count(scalars, "max_var_mod_num"),
         min_precursor_charge=charge[0] if charge else None,
         max_precursor_charge=charge[1] if charge else None,
         quantification_method="DirectLFQ",

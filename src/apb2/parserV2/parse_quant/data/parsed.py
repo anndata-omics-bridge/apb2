@@ -32,6 +32,16 @@ from apb2.parserV2.parse_quant.data.layer_columns import (
 # Ruff RUF036 wants ``None`` last; the specification's ordering is otherwise identical.
 type JsonScalar = bool | int | float | str | None
 type JsonValue = JsonScalar | list[JsonValue] | dict[str, JsonValue]
+"""A value JSON can hold: a scalar, a list of values, or an object with text keys.
+
+Parse records (``uns``), ``metadata`` sections and ``export_uns`` hold these values.
+
+Example:
+    >>> from apb2.api import JsonValue
+    >>> record: JsonValue = {"provenance": {"input_files": []}, "summary": [{"value": 0}]}
+    >>> record["summary"]
+    [{'value': 0}]
+"""
 type ParsedLevelName = str
 type NumericLayerType = Literal["number", "integer"]
 
@@ -66,7 +76,30 @@ class VarFinal:
 
 @dataclass(frozen=True, slots=True)
 class LevelHierarchy:
-    """Ordered level identities, expressed as var columns or semantic role names."""
+    """Ordered level identities, expressed as var columns or semantic role names.
+
+    Levels run from fine to coarse. A level's identity names the var column holding its
+    feature keys, either directly or as a role in ``ParsedLevel.var.roles``. The hierarchy is
+    self-contained: a result persists it whole, so it needs no packaged configuration to be
+    read.
+
+    Attributes:
+        name: The hierarchy's name, such as ``lfq``.
+        identities: ``(level, identity)`` pairs from fine to coarse; an identity is a var
+            column name or a semantic role such as ``protein_assignment``.
+
+    Raises:
+        ValueError: ``name`` is empty, there is no level, a level repeats, or a level or
+            identity is empty.
+
+    Example:
+        >>> from apb2.api import LevelHierarchy
+        >>> hierarchy = LevelHierarchy(
+        ...     "lfq", (("peptidoform_ion", "ProForma_ion"), ("protein", "protein_assignment"))
+        ... )
+        >>> hierarchy.level_names
+        ('peptidoform_ion', 'protein')
+    """
 
     name: str
     identities: tuple[tuple[str, str], ...]
@@ -80,21 +113,83 @@ class LevelHierarchy:
 
     @property
     def level_names(self) -> tuple[str, ...]:
-        """Return levels from fine to coarse."""
+        """Return levels from fine to coarse.
+
+        Example:
+            >>> from apb2.api import LevelHierarchy
+            >>> LevelHierarchy("psm", (("psm", "PSM"), ("peptide", "ProForma_peptide"))).level_names
+            ('psm', 'peptide')
+        """
         return tuple(level for level, _identity in self.identities)
 
     def key(self, level: str, var: VarFinal) -> str:
-        """Resolve one identity against this axis's typed roles."""
+        """Resolve one identity against this axis's typed roles.
+
+        An identity that is a role in ``var.roles`` resolves to that role's column; any other
+        identity is the column name itself.
+
+        Args:
+            level: A level of this hierarchy.
+            var: The level's variable axis, ``ParsedLevel.var``.
+
+        Returns:
+            The name of the var column that holds the level's feature keys.
+
+        Raises:
+            KeyError: ``level`` is not a level of this hierarchy.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import LevelHierarchy, ParsedLevel
+            >>> level = ParsedLevel.build(
+            ...     pl.DataFrame({"sample": ["A"]}),
+            ...     ("sample",),
+            ...     pl.DataFrame({"Protein.Group": ["P1"]}),
+            ...     ("Protein.Group",),
+            ...     {"protein_assignment": "Protein.Group"},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": pl.DataFrame({"A": [1.0]})},
+            ... )
+            >>> hierarchy = LevelHierarchy("lfq", (("protein", "protein_assignment"),))
+            >>> hierarchy.key("protein", level.var)
+            'Protein.Group'
+        """
         identity = dict(self.identities)[level]
         return var.roles.get(identity, identity)
 
     def as_json(self) -> dict[str, JsonValue]:
-        """Return the self-contained persisted hierarchy."""
+        """Return the self-contained persisted hierarchy.
+
+        Returns:
+            The name and the ``[level, identity]`` pairs, as ``from_json()`` reads them.
+
+        Example:
+            >>> from apb2.api import LevelHierarchy
+            >>> LevelHierarchy("lfq", (("protein", "protein_assignment"),)).as_json()
+            {'name': 'lfq', 'identities': [['protein', 'protein_assignment']]}
+        """
         return {"name": self.name, "identities": [list(pair) for pair in self.identities]}
 
     @classmethod
     def from_json(cls, value: JsonValue) -> LevelHierarchy:
-        """Validate a persisted hierarchy without consulting packaged configurations."""
+        """Validate a persisted hierarchy without consulting packaged configurations.
+
+        Args:
+            value: A hierarchy as ``as_json()`` returns it.
+
+        Returns:
+            The hierarchy ``value`` describes.
+
+        Raises:
+            ValueError: ``value`` is not an object with a text ``name`` and ``identities`` as
+                pairs of text, or fails the checks of the class itself.
+
+        Example:
+            >>> from apb2.api import LevelHierarchy
+            >>> stored = {"name": "lfq", "identities": [["protein", "protein_assignment"]]}
+            >>> LevelHierarchy.from_json(stored).level_names
+            ('protein',)
+        """
         if not isinstance(value, dict) or not isinstance(value.get("name"), str):
             raise ValueError("hierarchy must have a text name")
         pairs = value.get("identities")
@@ -209,6 +304,29 @@ class FinalLayerTable:
     ``cells`` names each stored cell by position beside its value; a cell no row names holds
     the layer's fill, null for numbers and the missing code for categories. ``wide()`` builds
     the matrix itself, anew on every call, so only the layer a consumer reads is ever wide.
+
+    Attributes:
+        layer_name: The layer's name, such as ``Intensity``.
+        cells: The stored cells: ``var_pos`` and ``obs_pos`` (``UInt32``) and ``value``.
+        height: The number of var rows.
+        labels: One column label per obs row, in obs order.
+        role: ``MeasurementLayerRole()``, the default, or ``AuxiliaryLayerRole()`` for a
+            numeric diagnostic, such as a count, that cannot be the primary layer and stays
+            out of the occupancy comparison.
+        semantic_roles: Semantic roles such as ``abundance``.
+        semantics: How the values read: numbers, ``number`` or ``integer``, by default, or
+            category codes with their labels and missing code.
+
+    Example:
+        >>> import polars as pl
+        >>> from apb2.api import FinalLayerTable
+        >>> layer = FinalLayerTable.from_wide(
+        ...     "Intensity", pl.DataFrame({"A": [100.0, None], "B": [120.0, 50.0]})
+        ... )
+        >>> layer.height, layer.labels
+        (2, ('A', 'B'))
+        >>> layer.cells.rows()
+        [(0, 0, 100.0), (0, 1, 120.0), (1, 1, 50.0)]
     """
 
     layer_name: str
@@ -233,7 +351,21 @@ class FinalLayerTable:
     # QuantitativeLayerSemantics(logical_type="number")
 
     def wide(self) -> pl.DataFrame:
-        """Return the matrix: one row per var row and one column per obs row, by position."""
+        """Return the matrix: one row per var row and one column per obs row, by position.
+
+        The frame is built anew on every call. A cell no stored row names holds the layer's
+        fill: null for numbers, the missing code for categories.
+
+        Returns:
+            A frame of ``height`` rows with one column per label, category codes as stored.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import FinalLayerTable
+            >>> layer = FinalLayerTable.from_wide("Intensity", pl.DataFrame({"A": [1.0, None]}))
+            >>> layer.wide().rows()
+            [(1.0,), (None,)]
+        """
         return ObservationGrid(self.height, self.labels).widen(
             self.cells.get_column(VAR_POS),
             self.cells.get_column(OBS_POS),
@@ -244,13 +376,42 @@ class FinalLayerTable:
     def quantitative_values(self) -> pl.DataFrame:
         """Return the numbers: one row per var row and one column per obs row.
 
+        Returns:
+            The wide matrix of a numeric layer, as ``wide()`` builds it.
+
         Raises:
             ValueError: The layer is categorical.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import read_parsed_levels
+            >>> parsed = read_parsed_levels(Path("results/maxquant_astral.h5mu"))  # doctest: +SKIP
+            >>> protein = parsed.levels["protein"]  # doctest: +SKIP
+            >>> protein.layers["Intensity"].quantitative_values().shape  # doctest: +SKIP
+            (3976, 6)
+            >>> protein.layers["Identification_type"].quantitative_values()  # doctest: +SKIP
+            Traceback (most recent call last):
+            ...
+            ValueError: layer 'Identification_type' is categorical, not quantitative
         """
         return self.semantics.numeric(self.layer_name, self.wide())
 
     def decoded_values(self) -> pl.DataFrame:
-        """Return the values with category codes replaced by their labels; numbers unchanged."""
+        """Return the values with category codes replaced by their labels; numbers unchanged.
+
+        Returns:
+            The wide matrix; a categorical layer's missing code becomes null.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import read_parsed_levels
+            >>> parsed = read_parsed_levels(Path("results/maxquant_astral.h5mu"))  # doctest: +SKIP
+            >>> layer = parsed.levels["protein"].layers["Identification_type"]  # doctest: +SKIP
+            >>> layer.wide().row(0)[:2]  # doctest: +SKIP
+            (0, 0)
+            >>> layer.decoded_values().row(0)[:2]  # doctest: +SKIP
+            ('By MS/MS', 'By MS/MS')
+        """
         return self.semantics.decode(self.wide())
 
     @classmethod
@@ -267,6 +428,28 @@ class FinalLayerTable:
 
         Every cell that does not hold the fill is stored, so ``wide()`` returns this matrix;
         columns of different numeric types share their supertype.
+
+        Args:
+            layer_name: The layer's name.
+            values: The matrix; its column names become ``labels``.
+            role: The structural role; ``None`` means ``MeasurementLayerRole()``. Roles are
+                apb2-internal, and the default serves every consumer.
+            semantic_roles: Semantic roles such as ``abundance``.
+            semantics: How the values read; ``None`` means numbers of type ``number``.
+                Semantics are apb2-internal, and the default serves every consumer.
+
+        Returns:
+            The layer, holding only the stored cells of ``values``.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import FinalLayerTable
+            >>> values = pl.DataFrame({"A": [100.0, None], "B": [120.0, 50.0]})
+            >>> layer = FinalLayerTable.from_wide(
+            ...     "Intensity", values, semantic_roles=("abundance",)
+            ... )
+            >>> layer.cells.height, layer.wide().equals(values)
+            (3, True)
         """
         semantics = semantics or QuantitativeLayerSemantics()
         fill = layer_fill(semantics)
@@ -302,7 +485,37 @@ def layer_fill(semantics: FinalLayerSemantics) -> int | None:
 
 @dataclass(slots=True)
 class ParsedLevel:
-    """One parsed quantification level; it introduces no identity of its own."""
+    """One parsed quantification level; it introduces no identity of its own.
+
+    Observations, usually runs, are the ``obs`` rows and features the ``var`` rows. Parsing and
+    ``read_parsed_levels()`` return levels inside a ``ParsedLevels``; ``build()`` makes one from
+    plain Polars frames.
+
+    Attributes:
+        obs: The observation axis: its ``frame`` and ``key_columns``.
+        var: The variable axis: its ``frame``, ``key_columns`` and ``roles``, which map
+            semantic roles such as ``protein_assignment`` to var columns.
+        primary_layer_name: The primary layer; h5ad and h5mu writers store it as ``X``.
+        uns: The level's parse record, as stored.
+        layers: Every layer by name.
+        obsm: Frames aligned with the obs rows.
+        varm: Frames aligned with the var rows.
+        obsp: Pairwise obs frames with ``row``, ``column`` and ``value`` columns.
+        varp: Pairwise var frames with ``row``, ``column`` and ``value`` columns.
+        metadata: Other producers' records, such as an annotation report.
+        export_uns: Keys written as they are into the level's top-level ``uns``; empty for a
+            parsed result.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import read_parsed_levels
+        >>> parsed = read_parsed_levels(Path("results/maxquant_astral.h5mu"))  # doctest: +SKIP
+        >>> protein = parsed.levels["protein"]  # doctest: +SKIP
+        >>> protein.primary_layer_name, list(protein.layers)  # doctest: +SKIP
+        ('Intensity', ['Intensity', 'LFQ_intensity', 'iBAQ', 'Identification_type'])
+        >>> protein.obs.key_columns, protein.var.roles["protein_assignment"]  # doctest: +SKIP
+        (('Raw_file',), 'Protein_IDs')
+    """
 
     obs: ObsFinal
     # ObsFinal(frame=obs_final_frame, key_columns=("sample",))
@@ -365,9 +578,49 @@ class ParsedLevel:
         ``abundance`` role; auxiliary layers are diagnostics, integer when all their columns are.
         ``export_uns`` is written as it is into the level's top-level ``uns``.
 
+        Args:
+            obs: The observation frame, one row per observation.
+            obs_keys: The obs columns that identify an observation.
+            var: The variable frame, one row per feature.
+            var_keys: The var columns that identify a feature.
+            var_roles: Semantic roles, such as ``protein_assignment``, mapped to var columns.
+            primary_layer: The abundance layer that is the primary layer.
+            abundance: Abundance layers by name.
+            auxiliary: Diagnostic layers by name, such as counts.
+            uns: The level's parse record.
+            metadata: Other producers' records.
+            obsm: Frames aligned with the obs rows.
+            varm: Frames aligned with the var rows.
+            obsp: Pairwise obs frames with ``row``, ``column`` and ``value`` columns.
+            varp: Pairwise var frames with ``row``, ``column`` and ``value`` columns.
+            export_uns: Keys for the level's top-level ``uns``.
+
+        Returns:
+            The level, abundance layers first, then auxiliary layers.
+
         Raises:
             ValueError: A key or role column is absent, a layer's shape does not match the axes,
                 a name is both abundance and auxiliary, or ``primary_layer`` is not abundance.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel
+            >>> obs = pl.DataFrame({"sample": ["A", "B"]})
+            >>> var = pl.DataFrame({"peptide": ["PEPTIDE", "OTHER"], "protein": ["P1", "P2"]})
+            >>> intensity = pl.DataFrame({"A": [100.0, None], "B": [120.0, 50.0]})
+            >>> counts = pl.DataFrame({"A": [2, 0], "B": [3, 1]})
+            >>> level = ParsedLevel.build(
+            ...     obs,
+            ...     ("sample",),
+            ...     var,
+            ...     ("peptide",),
+            ...     {"protein_assignment": "protein"},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": intensity},
+            ...     auxiliary={"Count": counts},
+            ... )
+            >>> list(level.layers), level.layers["Count"].labels
+            (['Intensity', 'Count'], ('obs_0', 'obs_1'))
         """
         absent = (
             (set(obs_keys) - set(obs.columns))
@@ -404,9 +657,35 @@ class ParsedLevel:
 
         Layers follow :meth:`build`; ``metadata`` replaces whole top-level sections.
 
+        Args:
+            abundance: Abundance layers to add, by name.
+            auxiliary: Diagnostic layers to add, by name.
+            varm: Frames aligned with the var rows to add, by name.
+            metadata: Metadata sections to set, by name.
+
+        Returns:
+            The new level; this level is unchanged.
+
         Raises:
-            ValueError: A layer or ``varm`` name already exists, or a layer's shape does not
-                match the axes.
+            ValueError: A layer or ``varm`` name already exists, a layer's shape does not
+                match the axes, or a name is both abundance and auxiliary.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel
+            >>> level = ParsedLevel.build(
+            ...     pl.DataFrame({"sample": ["A", "B"]}),
+            ...     ("sample",),
+            ...     pl.DataFrame({"peptide": ["PEPTIDE"]}),
+            ...     ("peptide",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": pl.DataFrame({"A": [1.0], "B": [2.0]})},
+            ... )
+            >>> summed = pl.DataFrame({"A": [3.0], "B": [4.0]})
+            >>> level = level.with_layers(abundance={"Summed": summed}, metadata={"history": []})
+            >>> list(level.layers), level.metadata
+            (['Intensity', 'Summed'], {'history': []})
         """
         added_varm = dict(varm or {})
         labels = self.layers[self.primary_layer_name].labels
@@ -429,9 +708,36 @@ class ParsedLevel:
     def abundance_layers(self, names: Sequence[str] | None = None) -> tuple[str, ...]:
         """Return every abundance layer in authored order, or ``names`` validated as abundance.
 
+        Args:
+            names: The layers to validate; ``None`` selects every abundance layer.
+
+        Returns:
+            The selected layer names.
+
         Raises:
             ValueError: Nothing is selected, a name is absent, or a layer is not a measurement
                 carrying the ``abundance`` role.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel
+            >>> values = pl.DataFrame({"A": [1.0], "B": [2.0]})
+            >>> level = ParsedLevel.build(
+            ...     pl.DataFrame({"sample": ["A", "B"]}),
+            ...     ("sample",),
+            ...     pl.DataFrame({"protein": ["P1"]}),
+            ...     ("protein",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": values, "LFQ_intensity": values},
+            ...     auxiliary={"Count": pl.DataFrame({"A": [2], "B": [1]})},
+            ... )
+            >>> level.abundance_layers()
+            ('Intensity', 'LFQ_intensity')
+            >>> level.abundance_layers(["Count"])
+            Traceback (most recent call last):
+            ...
+            ValueError: layer 'Count' does not carry the abundance role
         """
         selected = (
             tuple(
@@ -514,14 +820,49 @@ class FeatureRelation:
 
 @dataclass(slots=True)
 class ParsedLevels:
-    """One or more parsed levels on one shared observation axis."""
+    """One or more parsed levels on one shared observation axis.
+
+    Parsing returns one, ``read_parsed_levels()`` reads one and ``write_parsed_levels()``
+    writes one. Writers require the levels to share their observation keys, values and order;
+    ``observation_groups()`` splits a result whose levels do not.
+
+    Attributes:
+        levels: Levels by name; a parsed result lists them from fine to coarse.
+        uns: The root parse record. A parsed result records every input file under
+            ``provenance.input_files``, adds ``provenance.search_parameters`` when a parameter
+            file was read, and ``observation_groups()`` adds ``result`` entries.
+        metadata: Post-parse sections persisted beside, never inside, APB's parse provenance.
+        annotation_tables: Keyed feature tables without an observation matrix, by name.
+        feature_relations: Directed links between the features of levels and annotation
+            tables, by name.
+        hierarchy: The hierarchy the levels belong to, or ``None``.
+        export_uns: Keys written as they are into the file's root ``uns``; empty for a parsed
+            result.
+
+    Example:
+        >>> import polars as pl
+        >>> from apb2.api import ParsedLevel, ParsedLevels
+        >>> level = ParsedLevel.build(
+        ...     pl.DataFrame({"sample": ["A", "B"]}),
+        ...     ("sample",),
+        ...     pl.DataFrame({"protein": ["P1"]}),
+        ...     ("protein",),
+        ...     {},
+        ...     primary_layer="Intensity",
+        ...     abundance={"Intensity": pl.DataFrame({"A": [1.0], "B": [2.0]})},
+        ... )
+        >>> parsed = ParsedLevels({"protein": level}, uns={})
+        >>> list(parsed.levels), parsed.hierarchy
+        (['protein'], None)
+    """
 
     levels: dict[ParsedLevelName, ParsedLevel]
     # {"peptidoform_ion": ion_parsed_level, "protein": protein_parsed_level}
 
     uns: dict[str, JsonValue]
-    # The root parse record: {"provenance": {"search_parameters": {...}}} when a parameter file
-    # was read, else empty; observation grouping adds "result" entries.
+    # The root parse record: {"provenance": {"input_files": [...]}} always, with
+    # "search_parameters" beside "input_files" when a parameter file was read; a root
+    # "levels_without_features" list names levels with no features; grouping adds "result".
 
     metadata: dict[str, JsonValue] = field(default_factory=dict)
     # Post-parse sections persisted beside, never inside, APB's parse provenance.
@@ -546,8 +887,38 @@ class ParsedLevels:
     ) -> ParsedLevels:
         """Return a new result with one keyed feature table added.
 
+        An annotation table describes features, such as the proteins a peptide maps to, and
+        has no observation matrix.
+
+        Args:
+            name: The table's name; it must not name a level when the result is written.
+            frame: The table, one row per feature.
+            key_columns: The columns that identify a row.
+            metadata: The table's own metadata.
+
+        Returns:
+            The new result; this result is unchanged.
+
         Raises:
             ValueError: The table name exists, or a key column is absent from ``frame``.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel, ParsedLevels
+            >>> level = ParsedLevel.build(
+            ...     pl.DataFrame({"sample": ["A"]}),
+            ...     ("sample",),
+            ...     pl.DataFrame({"peptide": ["PEPTIDE"]}),
+            ...     ("peptide",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": pl.DataFrame({"A": [1.0]})},
+            ... )
+            >>> parsed = ParsedLevels({"peptide": level}, uns={})
+            >>> proteins = pl.DataFrame({"protein": ["P1", "P2"]})
+            >>> annotated = parsed.with_annotation_table("proteins", proteins, ("protein",))
+            >>> list(annotated.annotation_tables), list(parsed.annotation_tables)
+            (['proteins'], [])
         """
         if name in self.annotation_tables:
             raise ValueError(f"result already has annotation table {name!r}")
@@ -571,9 +942,46 @@ class ParsedLevels:
         ``row`` of the level or annotation table ``source`` maps to feature ``column`` of
         ``target``.
 
+        Args:
+            name: The relation's name.
+            coordinates: One row per link, with the columns named above; ``row`` and
+                ``column`` are zero-based feature positions.
+            metadata: The relation's own metadata.
+
+        Returns:
+            The new result; this result is unchanged.
+
         Raises:
             ValueError: The relation name exists, or a source or target is neither a level nor
                 an annotation table of this result.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel, ParsedLevels
+            >>> level = ParsedLevel.build(
+            ...     pl.DataFrame({"sample": ["A"]}),
+            ...     ("sample",),
+            ...     pl.DataFrame({"peptide": ["PEPTIDE", "OTHER"]}),
+            ...     ("peptide",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance={"Intensity": pl.DataFrame({"A": [1.0, 2.0]})},
+            ... )
+            >>> proteins = pl.DataFrame({"protein": ["P1"]})
+            >>> parsed = ParsedLevels({"peptide": level}, uns={}).with_annotation_table(
+            ...     "proteins", proteins, ("protein",)
+            ... )
+            >>> links = pl.DataFrame(
+            ...     {
+            ...         "source": ["peptide", "peptide"],
+            ...         "row": [0, 1],
+            ...         "target": ["proteins", "proteins"],
+            ...         "column": [0, 0],
+            ...         "value": [1.0, 1.0],
+            ...     }
+            ... )
+            >>> list(parsed.with_feature_relation("peptide_protein", links).feature_relations)
+            ['peptide_protein']
         """
         if name in self.feature_relations:
             raise ValueError(f"result already has feature relation {name!r}")
@@ -595,8 +1003,41 @@ class ParsedLevels:
         positional, so relabelling observation keys without changing row order preserves
         every quantitative cell, including missing values.
 
+        Returns:
+            One result per group of levels that can share an observation axis; each can be
+            written to its own file.
+
         Raises:
             ValueError: A level has duplicate observation keys.
+            TypeError: The root or a level's parse record holds a ``result`` that is not an
+                object.
+
+        Example:
+            >>> import polars as pl
+            >>> from apb2.api import ParsedLevel, ParsedLevels
+            >>> intensity = {"Intensity": pl.DataFrame({"a": [1.0], "b": [2.0]})}
+            >>> ion = ParsedLevel.build(
+            ...     pl.DataFrame({"run": ["r1", "r2"], "experiment": ["A", "B"]}),
+            ...     ("run",),
+            ...     pl.DataFrame({"ion": ["PEPTIDE/2"]}),
+            ...     ("ion",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance=intensity,
+            ... )
+            >>> protein = ParsedLevel.build(
+            ...     pl.DataFrame({"experiment": ["A", "B"]}),
+            ...     ("experiment",),
+            ...     pl.DataFrame({"protein": ["P1"]}),
+            ...     ("protein",),
+            ...     {},
+            ...     primary_layer="Intensity",
+            ...     abundance=intensity,
+            ... )
+            >>> parsed = ParsedLevels({"peptidoform_ion": ion, "protein": protein}, uns={})
+            >>> groups = parsed.observation_groups()
+            >>> len(groups), groups[0].levels["protein"].obs.key_columns
+            (1, ('run',))
         """
         groups: dict[tuple[str, ...], dict[ParsedLevelName, ParsedLevel]] = {}
         for name, level in self.levels.items():

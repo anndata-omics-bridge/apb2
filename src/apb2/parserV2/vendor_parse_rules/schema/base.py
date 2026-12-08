@@ -12,6 +12,10 @@ from apb2.parserV2.vendor_parse_rules.schema.hierarchy import HIERARCHIES
 type TableShape = Literal["long", "wide"]
 type SchemaVersion = Literal["0.11"]
 type QuantificationLevel = str
+"""A quantification level name, such as ``peptidoform_ion`` or ``protein``.
+
+A plain string: the known levels are those the hierarchies in ``hierarchies.json`` name.
+"""
 type AxisColumnType = Literal["string", "integer", "number", "boolean"]
 type DuplicateMode = Literal["error", "same", "sum", "keep_best"]
 type PerFeature = Literal["first", "min", "max", "best_row", "every_row"]

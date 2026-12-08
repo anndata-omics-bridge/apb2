@@ -49,6 +49,9 @@ from apb2.parserV2.vendor_parse_rules.schema.base import LEVELS, QuantificationL
 
 type ValidationChecks = Literal["standard", "strict"]
 
+# Added to a parameter-file error only when APB2 chose the grammar itself.
+GRAMMAR_HINT = "use --software (software= in Python) to select the parameter-file grammar"
+
 
 @dataclass(frozen=True, slots=True)
 class ParameterFile:
@@ -58,8 +61,14 @@ class ParameterFile:
     parameters: Parameters
 
     @classmethod
-    def read(cls, paths: Path | tuple[Path, ...], software: str) -> Self:
+    def read(cls, paths: Path | tuple[Path, ...], software: str, hint: str) -> Self:
         """Parse the files together in ``software``'s parameter grammar and record each file.
+
+        Args:
+            paths: One parameter file or the files a tool writes together.
+            software: The parameter grammar to read them in.
+            hint: Advice appended to the error, such as ``GRAMMAR_HINT`` when ``software``
+                was guessed rather than named by the caller; ``""`` adds none.
 
         Raises:
             ConversionError: The bytes do not parse in ``software``'s parameter grammar.
@@ -71,10 +80,8 @@ class ParameterFile:
             )
         except (ParamsError, json.JSONDecodeError, ValidationError) as error:
             names = ", ".join(str(path) for path in files)
-            raise ConversionError(
-                f"cannot parse {names} as {software}: {error}; "
-                "use --software (software= in Python) to select the parameter-file grammar"
-            ) from error
+            advice = f"; {hint}" if hint else ""
+            raise ConversionError(f"cannot parse {names} as {software}: {error}{advice}") from error
         records = tuple(
             InputFile(path, "parameter_file", path.suffix.removeprefix(".").lower()).record()
             for path in files
@@ -88,7 +95,33 @@ class ParameterFile:
 
 @dataclass(frozen=True, slots=True)
 class ParseRuleCompiler:
-    """Resolved vendor inputs; build one with ``detect``, ``from_software`` or ``from_rule``."""
+    """Resolved vendor inputs; build one with ``detect``, ``from_software`` or ``from_rule``.
+
+    Construction reads the parameter file, if any, and the table headers and selects a rule
+    for each requested level. ``compile()`` returns the parser that reads the tables; nothing is
+    written until the parsed result is passed to ``write_parsed_levels``.
+
+    Attributes:
+        detection: What construction selected: the vendor ``software`` slug, the software
+            ``version`` the parameter file records (``None`` without one), and the selected
+            ``levels``, each with its rule document and source table.
+        parameter_file: The parsed parameter files and their ``input_files`` records, or
+            ``None`` when no parameter file was given.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import ParseRuleCompiler, write_parsed_levels
+        >>> compiler = ParseRuleCompiler.detect(  # doctest: +SKIP
+        ...     Path("maxquant_dda_astral"),
+        ...     Path("maxquant_dda_astral/mqpar.xml"),
+        ...     requested_levels=("protein",),
+        ...     software="maxquant",
+        ... )
+        >>> compiler.detection.software, compiler.detection.version  # doctest: +SKIP
+        ('maxquant', '1.6.2.3')
+        >>> parsed = compiler.compile().parse()  # doctest: +SKIP
+        >>> write_parsed_levels(parsed, Path("results/protein.h5ad"))  # doctest: +SKIP
+    """
 
     detection: DetectedRuleSet
     parameter_file: ParameterFile | None
@@ -109,15 +142,39 @@ class ParseRuleCompiler:
             parameters_path: Vendor search-parameter file, the files of a tool that writes
                 two (MetaMorpheus, quantms), or ``None`` for a packaged parameter-free rule
                 selected by ``software``.
-            requested_levels: Quantification levels to compile.
-            checks: Canonical layer validation level applied during parsing.
+            requested_levels: Quantification levels to compile; ``None`` requests every level
+                the source offers.
+            checks: Canonical layer validation level applied during parsing: ``"standard"``,
+                or ``"strict"`` to make an effectively empty layer a conversion error.
             software: Parameter-file software, or the parameter-free rule to select;
                 limits result rules to that vendor and its declared quantification software.
+                With a parameter file, ``None`` guesses the software from the result
+                table's columns.
+
+        Returns:
+            A compiler holding the selected rules and the parsed parameters.
 
         Raises:
             ValueError: The level request is empty or duplicated.
-            ConversionError: The parameter file is unreadable, or the source does not
+            ConversionError: The parameter file does not parse in the software's grammar,
+                ``software`` is missing without a parameter file, or the source does not
                 identify the requested vendor rules.
+            OSError: A file construction reads cannot be opened, such as a missing
+                parameter file.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.detect(  # doctest: +SKIP
+            ...     Path("maxquant_dda_astral"),
+            ...     Path("maxquant_dda_astral/mqpar.xml"),
+            ...     requested_levels=("protein",),
+            ...     software="maxquant",
+            ... )
+            >>> [selection.level for selection in compiler.detection.levels]  # doctest: +SKIP
+            ['protein']
+            >>> compiler.parameters.enzyme  # doctest: +SKIP
+            'Trypsin/P'
         """
         levels = _validated_levels(LEVELS if requested_levels is None else requested_levels)
         source = _input_source(data)
@@ -133,7 +190,9 @@ class ParseRuleCompiler:
             parameter_software = (
                 guess_software(source) if software is None else software_slug(software)
             )
-            parameter_file = ParameterFile.read(parameters_path, parameter_software)
+            parameter_file = ParameterFile.read(
+                parameters_path, parameter_software, GRAMMAR_HINT if software is None else ""
+            )
             parameters = parameter_file.parameters
             vendors = frozenset(
                 software_slug(name)
@@ -161,6 +220,36 @@ class ParseRuleCompiler:
         settings. Ambiguous versions or missing scientific evidence raise an error.
         ``software`` names the result producer, not a compound workflow's parameter
         software. The detected version is ``None`` and ``parameters`` is unavailable.
+
+        Args:
+            data: Vendor result table or canonical multi-file result directory.
+            software: The result producer whose packaged rules to match, such as
+                ``"fragpipe"``, or ``"diann"`` for DIA-NN output from a FragPipe workflow.
+            requested_levels: Quantification levels to compile; ``None`` requests every level
+                the source offers.
+            checks: Canonical layer validation level applied during parsing: ``"standard"``,
+                or ``"strict"`` to make an effectively empty layer a conversion error.
+
+        Returns:
+            A compiler holding the selected rules and no parameter file.
+
+        Raises:
+            ValueError: The level request is empty or duplicated, or ``software`` is blank.
+            ConversionError: No packaged rule of ``software`` matches the source's columns,
+                or several match one level.
+            OSError: The result table cannot be opened.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.from_software(  # doctest: +SKIP
+            ...     Path("combined_ion.tsv"),
+            ...     software="fragpipe",
+            ...     requested_levels=("peptidoform_ion",),
+            ... )
+            >>> compiler.detection.version is None  # doctest: +SKIP
+            True
+            >>> parsed = compiler.compile().parse()  # doctest: +SKIP
         """
         levels = _validated_levels(LEVELS if requested_levels is None else requested_levels)
         with logged_step("detect", source=data, software=software, levels=",".join(levels)):
@@ -186,9 +275,36 @@ class ParseRuleCompiler:
         the files of a tool that writes two, adds search-parameter evidence and the detected
         version; ``software`` selects its grammar when the rule's software name does not.
 
+        Args:
+            data: Vendor result table or canonical multi-file result directory.
+            rule: The caller's ``rules.json`` document.
+            parameters_path: Vendor search-parameter file, the files of a tool that writes
+                two (MetaMorpheus, quantms), or ``None``.
+            requested_levels: Quantification levels to compile; ``None`` requests every level
+                the rule declares.
+            software: The parameter file's software, when it differs from the rule's software
+                name; ``None`` uses the rule's.
+            checks: Canonical layer validation level applied during parsing: ``"standard"``,
+                or ``"strict"`` to make an effectively empty layer a conversion error.
+
+        Returns:
+            A compiler holding the rule's selected levels and the parsed parameters, if any.
+
         Raises:
-            ConversionError: The rule or parameter file is unreadable, or the source offers
+            ValueError: The level request is empty or duplicated.
+            ConversionError: The rule or parameter file does not parse, or the source offers
                 none of the requested levels.
+            OSError: The rule, parameter file or result table cannot be opened.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.from_rule(  # doctest: +SKIP
+            ...     Path("report.tsv"),
+            ...     Path("my_rules.json"),
+            ...     Path("search-parameters.txt"),
+            ... )
+            >>> parsed_levels, timings = compiler.compile().parse_with_timings()  # doctest: +SKIP
         """
         try:
             document = load_rule_document(rule)
@@ -200,6 +316,7 @@ class ParseRuleCompiler:
             else ParameterFile.read(
                 parameters_path,
                 software_slug(document.software_name if software is None else software),
+                GRAMMAR_HINT if software is None else "",
             )
         )
         version = None if parameter_file is None else parameter_file.parameters.software_version
@@ -225,13 +342,48 @@ class ParseRuleCompiler:
 
     @property
     def parameters(self) -> Parameters:
-        """Typed vendor parameters used for rule detection, when supplied."""
+        """Typed vendor parameters used for rule detection, when supplied.
+
+        Raises:
+            ValueError: The compiler was built without a parameter file.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.detect(  # doctest: +SKIP
+            ...     Path("maxquant_dda_astral"),
+            ...     Path("maxquant_dda_astral/mqpar.xml"),
+            ...     software="maxquant",
+            ... )
+            >>> compiler.parameters.enzyme, compiler.parameters.ident_fdr_protein  # doctest: +SKIP
+            ('Trypsin/P', 0.05)
+        """
         if self.parameter_file is None:
             raise ValueError("this conversion has no vendor parameter file")
         return self.parameter_file.parameters
 
     def compile(self) -> ParserCollection:
-        """Compile every detected selection into one collection parser."""
+        """Compile every detected selection into one collection parser.
+
+        Compiling reads no table; the returned parser reads them when ``parse()`` or
+        ``parse_with_timings()`` runs.
+
+        Returns:
+            One parser for all selected levels; it records the parameter file, if any, in the
+            parsed result's provenance.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.detect(  # doctest: +SKIP
+            ...     Path("maxquant_dda_astral"),
+            ...     Path("maxquant_dda_astral/mqpar.xml"),
+            ...     software="maxquant",
+            ... )
+            >>> parsed = compiler.compile().parse()  # doctest: +SKIP
+            >>> list(parsed.levels)  # doctest: +SKIP
+            ['peptidoform_ion', 'peptidoform', 'peptide', 'protein']
+        """
         parsers = tuple(selection.parser for selection in self.detection.levels)
         if self.parameter_file is None:
             return ParserCollection(parsers, {})

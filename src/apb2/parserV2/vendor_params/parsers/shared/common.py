@@ -10,12 +10,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
+import yaml
+
 from apb2.parserV2.search_parameters.model import (
     MassTolerance,
     ModType,
     SearchedModification,
     ToleranceUnit,
 )
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 from apb2.parserV2.vendor_params.parsers.shared.unimod import (
     UNIMOD_REGISTRY,
     UnimodEntry,
@@ -56,16 +59,46 @@ def read_text(source: Source, *, errors: str = "strict") -> str:
     as UTF-8 with the newline translation ``Path.read_text`` applies, so a file and
     its bytes give the same text. Centralizes the source-acquisition logic that each
     vendor parser used to re-implement; only the per-vendor parse step legitimately varies.
-    """
-    if isinstance(source, Path):
-        return source.read_text(encoding="utf-8", errors=errors)
 
-    if source.seekable():
-        source.seek(0)
-    raw = source.read()
-    if isinstance(raw, bytes):
-        return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors=errors).read()
-    return raw
+    Raises:
+        ParamsError: The bytes are not UTF-8 text, such as a compressed or Excel file.
+    """
+    try:
+        if isinstance(source, Path):
+            return source.read_text(encoding="utf-8", errors=errors)
+
+        if source.seekable():
+            source.seek(0)
+        raw = source.read()
+        if isinstance(raw, bytes):
+            return io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors=errors).read()
+        return raw
+    except UnicodeDecodeError as error:
+        raise ParamsError(f"a parameter file must be UTF-8 text: {error}") from error
+
+
+def load_yaml(text: str, software: str) -> object:
+    """Parse a YAML parameter file; text that is no YAML is an input error."""
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise ParamsError(f"not a {software} YAML parameter file: {error}") from error
+
+
+def whole_number(text: str, software: str, field: str) -> int:
+    """Return a whole-number parameter value; any other text is an input error."""
+    try:
+        return int(text)
+    except ValueError as error:
+        raise ParamsError(f"{software} {field} must be a whole number, not {text!r}") from error
+
+
+def number(text: str, software: str, field: str) -> float:
+    """Return a numeric parameter value; any other text is an input error."""
+    try:
+        return float(text)
+    except ValueError as error:
+        raise ParamsError(f"{software} {field} must be a number, not {text!r}") from error
 
 
 def read_lines(source: Source, *, strip: bool = False) -> list[str]:
@@ -90,7 +123,7 @@ def required_settings_value(lines: list[str], term: str, *, software: str) -> st
     """Read a setting the parser cannot proceed without."""
     value = settings_value(lines, term)
     if value is None:
-        raise ValueError(f"{software} setting {term!r} is missing")
+        raise ParamsError(f"{software} setting {term!r} is missing")
     return value
 
 
@@ -104,7 +137,7 @@ def tolerance_from_text(value: str) -> MassTolerance:
         return MassTolerance(mode="automatic", label=_AUTOMATIC_LABEL)
     match = _TOLERANCE_RE.match(text)
     if match is None:
-        raise ValueError(f"could not read mass tolerance: {value!r}")
+        raise ParamsError(f"could not read mass tolerance: {value!r}")
     return MassTolerance(
         mode="absolute",
         value=float(match.group("value")),
@@ -120,7 +153,7 @@ def automatic_tolerance() -> MassTolerance:
 def symmetric_tolerance(lower: float, upper: float, unit: str) -> MassTolerance:
     """Build the half-width tolerance a vendor states as an explicit signed interval."""
     if not math.isclose(lower, -upper, abs_tol=1e-9):
-        raise ValueError(f"asymmetric mass tolerance ranges are not supported: [{lower}, {upper}]")
+        raise ParamsError(f"asymmetric mass tolerance ranges are not supported: [{lower}, {upper}]")
     return MassTolerance(mode="absolute", value=abs(upper), unit=tolerance_unit(unit))
 
 
@@ -129,7 +162,7 @@ def tolerance_unit(unit: str) -> ToleranceUnit:
     lookup: dict[str, ToleranceUnit] = {"ppm": "ppm", "da": "Da", "daltons": "Da", "th": "Da"}
     normalized = lookup.get(unit.strip().lower())
     if normalized is None:
-        raise ValueError(f"mass tolerance unit must be ppm or Da, got {unit!r}")
+        raise ParamsError(f"mass tolerance unit must be ppm or Da, got {unit!r}")
     return normalized
 
 

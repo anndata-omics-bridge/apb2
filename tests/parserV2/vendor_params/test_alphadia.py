@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pytest
@@ -102,7 +103,7 @@ def test_a_malformed_tolerance_is_not_reclassified_as_missing(tmp_path: Path) ->
         encoding="utf-8",
     )
 
-    with pytest.raises(ValueError, match="must be numeric"):
+    with pytest.raises(ParamsError, match="must be numeric"):
         extract_params(log)
 
 
@@ -112,3 +113,47 @@ def test_a_non_alphadia_file_raises_params_error(tmp_path: Path) -> None:
 
     with pytest.raises(ParamsError, match="not an AlphaDIA run log"):
         extract_params(other)
+
+
+def _log_with(old: str, new: str) -> bytes:
+    """The committed AlphaDIA run log with ``old`` replaced by ``new``."""
+    text = FIXTURE.read_text(encoding="utf-8")
+    assert old in text, f"{FIXTURE.name} does not contain {old!r}"
+    return text.replace(old, new).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        pytest.param(
+            _log_with("missed_cleavages: 1", "missed_cleavages: one"),
+            "AlphaDIA missed_cleavages must be a whole number, not 'one'",
+            id="missed_cleavages: one",
+        ),
+        pytest.param(
+            _log_with("fdr: 0.01", "fdr: low"),
+            "AlphaDIA fdr must be a number, not 'low'",
+            id="fdr: low",
+        ),
+        pytest.param(
+            _log_with("target_ms1_tolerance: 10", "target_ms1_tolerance: ten"),
+            "AlphaDIA ppm tolerance must be numeric, got 'ten'",
+            id="target_ms1_tolerance: ten",
+        ),
+        pytest.param(
+            _log_with("max_var_mod_num: 1", "max_var_mod_num: inf"),
+            "AlphaDIA max_var_mod_num must be a whole number, not 'inf'",
+            id="max_var_mod_num: inf",
+        ),
+        pytest.param(
+            _log_with("max_var_mod_num: 1", "max_var_mod_num: nan"),
+            "AlphaDIA max_var_mod_num must be a whole number, not 'nan'",
+            id="max_var_mod_num: nan",
+        ),
+        pytest.param(b"\x1f\x8b\x08\x00\xff\xfe", "must be UTF-8 text", id="binary bytes"),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: str) -> None:
+    """An input error, not a ValueError or OverflowError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(io.BytesIO(source))

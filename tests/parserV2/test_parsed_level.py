@@ -41,6 +41,7 @@ def test_the_public_api_is_exactly_the_approved_names() -> None:
         "LevelHierarchy",
         "LevelParseTimings",
         "Parameters",
+        "ParamsError",
         "ParseRuleCompiler",
         "ParsedLevel",
         "ParsedLevels",

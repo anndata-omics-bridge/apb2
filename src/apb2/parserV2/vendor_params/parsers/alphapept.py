@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import IO
 
-import yaml
 from pydantic import BaseModel, ConfigDict
 
 from apb2.parserV2.search_parameters.model import (
@@ -15,6 +14,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    load_yaml,
     modifications,
     read_text,
     tolerance_unit,
@@ -89,7 +89,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
 
     Mirrors ``proteobench.io.params.alphapept.extract_params``.
     """
-    record = _AlphaPeptDocument.model_validate(yaml.safe_load(read_text(source)))
+    record = _AlphaPeptDocument.model_validate(load_yaml(read_text(source), "AlphaPept"))
     summary = record.summary
     fasta = record.fasta
     search = record.search

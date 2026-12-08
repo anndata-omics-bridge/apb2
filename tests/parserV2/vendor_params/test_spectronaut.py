@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import pytest
 
+from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 from apb2.parserV2.vendor_params.parsers.spectronaut import extract_params
 from parserV2.vendor_params import proteobench_params
 
@@ -71,3 +72,88 @@ def test_spectronaut_reads_scalar_and_enabled_charge_ranges(
     params = extract_params(StringIO(source))
 
     assert (params.min_precursor_charge, params.max_precursor_charge) == expected
+
+
+_BASE_SETTINGS = "Spectronaut_dynamic.txt"
+
+
+def _settings_with(old: str, new: str, fixture: str = _BASE_SETTINGS) -> bytes:
+    """A committed Spectronaut settings export with ``old`` replaced by ``new``."""
+    text = (PROTEOBENCH_PARAMS / fixture).read_text(encoding="utf-8")
+    assert old in text, f"{fixture} does not contain {old!r}"
+    return text.replace(old, new).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        pytest.param(
+            _settings_with("Missed Cleavages:\t2", ""),
+            "setting 'Missed Cleavages:' is missing",
+            id="Missed Cleavages removed",
+        ),
+        pytest.param(
+            _settings_with("Max Peptide Length:\t52", ""),
+            "setting 'Max Peptide Length:' is missing",
+            id="Max Peptide Length removed",
+        ),
+        pytest.param(
+            _settings_with("Min Peptide Length:\t7", ""),
+            "setting 'Min Peptide Length:' is missing",
+            id="Min Peptide Length removed",
+        ),
+        pytest.param(
+            _settings_with("Peptide Charge:\tFalse", "Peptide Charge:\tTrue"),
+            "setting 'Min Charge:' is missing",
+            id="Peptide Charge True without Min and Max Charge",
+        ),
+        pytest.param(
+            _settings_with("Max Variable Modifications:\t5", "Max Variable Modifications:\tfive"),
+            "Spectronaut Max Variable Modifications must be a whole number, not 'five'",
+            id="Max Variable Modifications: five",
+        ),
+        pytest.param(
+            _settings_with("Peptide Charge:\tFalse", "Peptide Charge:\tabc"),
+            "Spectronaut Peptide Charge must be a whole number, not 'abc'",
+            id="Peptide Charge: abc",
+        ),
+        pytest.param(
+            _settings_with("Precursor Qvalue Cutoff:\t0.01", "Precursor Qvalue Cutoff:\tlow"),
+            "Spectronaut Precursor Qvalue Cutoff must be a number, not 'low'",
+            id="Precursor Qvalue Cutoff: low",
+        ),
+        pytest.param(
+            _settings_with(
+                "MS1 Tolerance (Th):\t5", "MS1 Tolerance (Th):\tabc", "Spectronaut_static.txt"
+            ),
+            r"Spectronaut MS1 Tolerance \(Th\) must be a number",
+            id="TOF main search MS1 Tolerance (Th): abc",
+        ),
+        pytest.param(
+            _settings_with("Vendor: Bruker", ""),
+            "not a Spectronaut settings export: unknown vendor None",
+            id="no Vendor lines",
+        ),
+        pytest.param(b"", "not a Spectronaut settings export", id="empty file"),
+        pytest.param(
+            (PROTEOBENCH_PARAMS / "fragpipe.workflow").read_bytes(),
+            "not a Spectronaut settings export",
+            id="FragPipe workflow",
+        ),
+        pytest.param(
+            b"\n" + (PROTEOBENCH_PARAMS / _BASE_SETTINGS).read_bytes(),
+            "first line must read 'Spectronaut <version>', not ''",
+            id="leading blank line",
+        ),
+        pytest.param(
+            _settings_with("Spectronaut 19.5.241126.62635", "Spectronaut"),
+            "first line must read 'Spectronaut <version>', not 'Spectronaut'",
+            id="first line Spectronaut alone",
+        ),
+        pytest.param(b"\x1f\x8b\x08\x00\xff\xfe", "must be UTF-8 text", id="binary bytes"),
+    ],
+)
+def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: str) -> None:
+    """An input error, not a KeyError, ValueError or IndexError escaping the parser."""
+    with pytest.raises(ParamsError, match=message):
+        extract_params(BytesIO(source))

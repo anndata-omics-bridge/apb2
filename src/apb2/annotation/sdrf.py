@@ -40,6 +40,16 @@ class SdrfSource:
 
     Header lookup ignores case and surrounding whitespace. Repeated headers, such as several
     ``characteristics[spiked compound]`` columns, remain separately addressable in file order.
+    ``read()`` reads one from a file.
+
+    Example:
+        >>> from pathlib import Path
+        >>> from apb2.api import SdrfSource
+        >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+        >>> sdrf.column("comment[data file]")  # doctest: +SKIP
+        'comment[data file]'
+        >>> sdrf.data_file_basenames().to_list()  # doctest: +SKIP
+        ['run_A', 'run_B']
     """
 
     __slots__ = ("_columns", "_source")
@@ -61,22 +71,81 @@ class SdrfSource:
     def read(cls, path: Path) -> SdrfSource:
         """Read one SDRF file.
 
+        Args:
+            path: A tab- or comma-separated SDRF file, ``.tsv`` or ``.csv``.
+
+        Returns:
+            The SDRF view of the file.
+
         Raises:
-            AnnotationError: The file is absent, undecodable, or not label-free SDRF.
+            AnnotationError: The file is absent, not ``.csv`` or ``.tsv``, undecodable or
+                empty, or not label-free SDRF.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.source.frame.height  # doctest: +SKIP
+            2
         """
         return cls(load_annotation_file(path))
 
     @property
     def source(self) -> LoadedAnnotationSource:
-        """Return the loaded source this SDRF view reads."""
+        """Return the loaded source this SDRF view reads.
+
+        The source holds the decoded ``frame``, its ``origin`` and the verbatim ``headers``,
+        aligned with the frame's columns; a repeated header keeps its text there while the
+        frame's columns stay unique.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.source.headers[2:4]  # doctest: +SKIP
+            ('characteristics[spiked compound]', 'characteristics[spiked compound]')
+            >>> sdrf.source.frame.columns[2:4]  # doctest: +SKIP
+            ['characteristics[spiked compound]', 'characteristics[spiked compound]_duplicated_0']
+        """
         return self._source
 
     def columns(self, header: str) -> tuple[str, ...]:
-        """Return the frame column of every occurrence of one SDRF header, in file order."""
+        """Return the frame column of every occurrence of one SDRF header, in file order.
+
+        Args:
+            header: An SDRF header, matched ignoring case and surrounding whitespace.
+
+        Returns:
+            The frame column names; empty when the header is absent.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.columns("Characteristics[Spiked Compound]")  # doctest: +SKIP
+            ('characteristics[spiked compound]', 'characteristics[spiked compound]_duplicated_0')
+        """
         return self._columns.get(_header_key(header), ())
 
     def column(self, header: str) -> str:
-        """Return the frame column of a header that must occur exactly once."""
+        """Return the frame column of a header that must occur exactly once.
+
+        Args:
+            header: An SDRF header, matched ignoring case and surrounding whitespace.
+
+        Returns:
+            The frame column name.
+
+        Raises:
+            AnnotationError: The header is absent or repeated.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.column("comment[data file]")  # doctest: +SKIP
+            'comment[data file]'
+        """
         found = self.columns(header)
         if len(found) != 1:
             raise AnnotationError(
@@ -89,6 +158,21 @@ class SdrfSource:
 
         Vendor tables usually name a run by this basename rather than by the file name that
         ``comment[data file]`` records.
+
+        Returns:
+            A String series with one value per row; a missing data file stays null.
+
+        Raises:
+            AnnotationError: ``comment[data file]`` occurs more than once.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.source.frame.get_column("comment[data file]").to_list()  # doctest: +SKIP
+            ['run_A.raw', 'run_B.raw']
+            >>> sdrf.data_file_basenames().to_list()  # doctest: +SKIP
+            ['run_A', 'run_B']
         """
         values = self._source.frame.get_column(self.column(_DATA_FILE)).cast(pl.String)
         return pl.Series(
@@ -101,7 +185,26 @@ class SdrfSource:
         )
 
     def table(self) -> AnnotationTable:
-        """Key rows by data file and accept the data-file basename as an exact alias."""
+        """Key rows by data file and accept the data-file basename as an exact alias.
+
+        Every other column keeps its values under a sanitized name, such as
+        ``characteristics_organism`` for ``characteristics[organism]``.
+
+        Returns:
+            The table that annotation matches against a result's observations.
+
+        Raises:
+            AnnotationError: ``comment[data file]`` occurs more than once, a data file is
+                missing or listed on two rows, two data files share a basename, or two
+                sanitized column names collide.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import SdrfSource
+            >>> sdrf = SdrfSource.read(Path("samples.sdrf.tsv"))  # doctest: +SKIP
+            >>> sdrf.table().key_columns  # doctest: +SKIP
+            ('comment[data file]',)
+        """
         frame = self._source.frame.with_columns(self.data_file_basenames())
         return make_annotation_table(
             frame,

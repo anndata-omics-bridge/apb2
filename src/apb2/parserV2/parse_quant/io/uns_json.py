@@ -27,7 +27,21 @@ _NATIVE_ITEM_TYPES = frozenset({str, bool, int, float})
 
 
 class UnsJsonCodec:
-    """Write and read one ``uns["apb"]`` namespace: metadata plus its storage descriptor."""
+    """Write and read one ``uns["apb"]`` namespace: metadata plus its storage descriptor.
+
+    A value AnnData cannot store exactly, such as a list of records or a list mixing types, is
+    stored as JSON text, and the descriptor's ``json_values`` records its path; ``decode``
+    restores exactly those values and leaves other text alone. APB2's h5ad and h5mu writers
+    and readers use it.
+
+    Example:
+        >>> from apb2.api import UnsJsonCodec
+        >>> codec = UnsJsonCodec()
+        >>> metadata = {"parse": {"result": {"rows": [{"run": "A"}], "count": 3}}}
+        >>> namespace = codec.encode(metadata, {})
+        >>> codec.decode(namespace, codec.storage(namespace)) == metadata
+        True
+    """
 
     __slots__ = ()
 
@@ -37,7 +51,29 @@ class UnsJsonCodec:
         storage: Mapping[str, JsonValue],
         /,
     ) -> dict[str, object]:
-        """Return the physical namespace, recording every value stored as JSON text."""
+        """Return the physical namespace, recording every value stored as JSON text.
+
+        Args:
+            metadata: The namespace's sections by name, such as ``parse``.
+            storage: The storage descriptor's fields; ``json_values`` is added to them.
+
+        Returns:
+            The namespace for ``uns["apb"]``: each section, JSON text where needed, and the
+            descriptor as JSON text under ``storage``.
+
+        Raises:
+            ResultIOError: A section name cannot name an HDF5 group: it is empty or ``"."``,
+                or contains ``"/"`` or a NUL character.
+
+        Example:
+            >>> from apb2.api import UnsJsonCodec
+            >>> metadata = {"parse": {"result": {"rows": [{"run": "A"}], "count": 3}}}
+            >>> namespace = UnsJsonCodec().encode(metadata, {})
+            >>> namespace["parse"]
+            {'result': {'rows': '[{"run": "A"}]', 'count': 3}}
+            >>> namespace["storage"]
+            '{"json_values": [["parse", "result", "rows"]]}'
+        """
         physical, paths = _encoded_sections(metadata)
         physical[STORAGE_NAMESPACE] = json.dumps(
             {**storage, JSON_VALUES: cast(list[JsonValue], paths)},
@@ -47,7 +83,25 @@ class UnsJsonCodec:
         return physical
 
     def storage(self, namespace: Mapping[str, object], /) -> Mapping[str, object]:
-        """Parse the storage descriptor without interpreting its format."""
+        """Parse the storage descriptor without interpreting its format.
+
+        Args:
+            namespace: A ``uns["apb"]`` namespace, as ``encode`` returns it or AnnData reads it.
+
+        Returns:
+            The descriptor's fields, ``json_values`` included.
+
+        Raises:
+            ResultIOError: The namespace has no descriptor text, or the text is not a JSON
+                object.
+
+        Example:
+            >>> from apb2.api import UnsJsonCodec
+            >>> codec = UnsJsonCodec()
+            >>> namespace = codec.encode({"parse": {"rows": [{"run": "A"}]}}, {"version": "8"})
+            >>> codec.storage(namespace)
+            {'version': '8', 'json_values': [['parse', 'rows']]}
+        """
         raw = namespace.get(STORAGE_NAMESPACE)
         if not isinstance(raw, str):
             raise InvalidResultError("h5 result has no APB2 storage descriptor")
@@ -59,7 +113,28 @@ class UnsJsonCodec:
     def decode(
         self, namespace: Mapping[str, object], storage: Mapping[str, object], /
     ) -> dict[str, JsonValue]:
-        """Restore the metadata ``encode`` received, rejecting invented or missing paths."""
+        """Restore the metadata ``encode`` received, rejecting invented or missing paths.
+
+        Args:
+            namespace: A ``uns["apb"]`` namespace, as ``encode`` returns it or AnnData reads it.
+            storage: Its descriptor, as ``storage`` returns it.
+
+        Returns:
+            The metadata sections, NumPy values as JSON types and each recorded path decoded
+            from its JSON text.
+
+        Raises:
+            ResultIOError: The descriptor has no ``json_values`` list, a recorded path is not a
+                list of text or does not name valid stored JSON text, the recorded paths differ
+                from those the metadata needs, or a value has a type JSON cannot hold.
+
+        Example:
+            >>> from apb2.api import UnsJsonCodec
+            >>> codec = UnsJsonCodec()
+            >>> namespace = codec.encode({"parse": {"rows": [{"run": "A"}]}}, {})
+            >>> codec.decode(namespace, codec.storage(namespace))
+            {'parse': {'rows': [{'run': 'A'}]}}
+        """
         recorded = storage.get(JSON_VALUES)
         if not isinstance(recorded, list):
             raise InvalidResultError(f"APB2 storage descriptor has no {JSON_VALUES} list")

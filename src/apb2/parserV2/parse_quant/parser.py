@@ -89,7 +89,21 @@ class CanonicalKeyCollisionError(ConversionError):
 
 @dataclass(frozen=True, slots=True)
 class LevelParseTimings:
-    """Wall time spent reading and parsing one selected quantification level."""
+    """Wall time spent reading and parsing one selected quantification level.
+
+    ``ParserCollection.parse_with_timings()`` returns one per level.
+
+    Attributes:
+        level: The quantification level, such as ``protein``.
+        read_seconds: Seconds spent reading the level's input table.
+        parse_seconds: Seconds spent turning the read table into the parsed level.
+
+    Example:
+        >>> from apb2.api import LevelParseTimings
+        >>> timing = LevelParseTimings("protein", read_seconds=0.5, parse_seconds=1.25)
+        >>> timing.read_seconds + timing.parse_seconds
+        1.75
+    """
 
     level: QuantificationLevel
     read_seconds: float
@@ -129,7 +143,36 @@ class ParserCollection:
         self._parking = LayerParking()
 
     def parse(self) -> ParsedLevels:
-        """Parse every compiled level once and assemble the canonical collection."""
+        """Parse every compiled level once and assemble the canonical collection.
+
+        Parsing reads each level's table and writes nothing; ``write_parsed_levels`` stores
+        the result.
+
+        Returns:
+            The parsed levels in hierarchy order, with the shared provenance under
+            ``uns["provenance"]``. A level whose rows all lack a feature key is left out and
+            named in ``uns["levels_without_features"]``.
+
+        Raises:
+            ConversionError: The input does not convert under the selected rule, for example
+                a value the rule rejects, two vendor identities that become one feature key,
+                or an effectively empty primary layer (with strict checks, any effectively
+                empty layer).
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.detect(  # doctest: +SKIP
+            ...     Path("maxquant_dda_astral"),
+            ...     Path("maxquant_dda_astral/mqpar.xml"),
+            ...     requested_levels=("protein",),
+            ...     software="maxquant",
+            ... )
+            >>> parsed = compiler.compile().parse()  # doctest: +SKIP
+            >>> protein = parsed.levels["protein"]  # doctest: +SKIP
+            >>> protein.primary_layer_name, list(protein.layers)  # doctest: +SKIP
+            ('Intensity', ['Intensity', 'LFQ_intensity', 'iBAQ', 'Identification_type'])
+        """
         return self.parse_with_timings()[0]
 
     def parse_with_timings(self) -> tuple[ParsedLevels, tuple[LevelParseTimings, ...]]:
@@ -139,6 +182,25 @@ class ParserCollection:
         reuses their memory; see ``data/parking.py``. A level whose rows all lack a key, as
         DIA-NN's gene level of a report without gene names, has no feature: it is left out,
         and the root ``levels_without_features`` names it.
+
+        Returns:
+            The parsed levels, as ``parse()`` returns them, and one ``LevelParseTimings`` per
+            compiled level in hierarchy order, a level left out for having no feature
+            included.
+
+        Raises:
+            ConversionError: The input does not convert under the selected rule, as for
+                ``parse()``.
+
+        Example:
+            >>> from pathlib import Path
+            >>> from apb2.api import ParseRuleCompiler
+            >>> compiler = ParseRuleCompiler.from_rule(  # doctest: +SKIP
+            ...     Path("report.tsv"), Path("my_rules.json"), Path("search-parameters.txt")
+            ... )
+            >>> parsed, timings = compiler.compile().parse_with_timings()  # doctest: +SKIP
+            >>> for timing in timings:  # doctest: +SKIP
+            ...     print(timing.level, timing.read_seconds, timing.parse_seconds)
         """
         levels: dict[QuantificationLevel, ParsedLevel] = {}
         featureless: list[JsonValue] = []
