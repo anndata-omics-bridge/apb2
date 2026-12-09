@@ -57,18 +57,18 @@ _PRECURSOR_TOL = r"Recommended MS1 mass accuracy setting: (\d*\.?\d+) ppm"
 _SOFTWARE_VERSION = r"DIA-NN\s(.*?)\s\(Data-Independent Acquisition by Neural Networks\)"
 _SCAN_WINDOW = r"Scan window radius set to (\d+)"
 _FDR = r"Output will be filtered at (\d+\.\d+) FDR"
-_MIN_PEP_LEN = r"Min peptide length set to (\d+)"
-_MAX_PEP_LEN = r"Max peptide length set to (\d+)"
-_MIN_Z = r"Min precursor charge set to (\d+)"
-_MAX_Z = r"Max precursor charge set to (\d+)"
-_MIN_MZ_PREC = r"Min precursor m/z set to (\d+)"
-_MAX_MZ_PREC = r"Max precursor m/z set to (\d+)"
-_MIN_MZ_FRAG = r"Min fragment m/z set to (\d+)"
-_MAX_MZ_FRAG = r"Max fragment m/z set to (\d+)"
+_MIN_PEP_LEN = r"Min peptide length set to (\S+)"
+_MAX_PEP_LEN = r"Max peptide length set to (\S+)"
+_MIN_Z = r"Min precursor charge set to (\S+)"
+_MAX_Z = r"Max precursor charge set to (\S+)"
+_MIN_MZ_PREC = r"Min precursor m/z set to (\S+)"
+_MAX_MZ_PREC = r"Max precursor m/z set to (\S+)"
+_MIN_MZ_FRAG = r"Min fragment m/z set to (\S+)"
+_MAX_MZ_FRAG = r"Max fragment m/z set to (\S+)"
 _CLEAVAGE = r"In silico digest will involve cuts at (.*)"
 _CLEAVAGE_EXC = r"But excluding cuts at (.*)"
-_MISSED_CLEAVAGES = r"Maximum number of missed cleavages set to (\d+)"
-_MAX_MODS = r"Maximum number of variable modifications set to (\d+)"
+_MISSED_CLEAVAGES = r"Maximum number of missed cleavages set to (\S+)"
+_MAX_MODS = r"Maximum number of variable modifications set to (\S+)"
 _FIXED_MODS_1 = r"(.*) enabled as a fixed modification"
 _FIXED_MODS_2 = r"Modification (.*) with mass delta \d+\.*\d* at .+ will be considered as fixed"
 _VAR_MODS = r"Modification (.*) with mass delta \d+\.*\d* at .+ will be considered as variable"
@@ -306,10 +306,16 @@ def _extract_with_regex(lines: list[str], regex: str, search_all: bool = False) 
     return container[-1] if container else None
 
 
-def _cfg_int(lines: list[str], regex: str) -> int | None:
+def _cfg_int(lines: list[str], regex: str, field: str) -> int | None:
     """Read an optional integer from DIA-NN's free-text cfg block."""
     raw = _extract_with_regex(lines, regex)
-    return None if raw is None else int(raw)
+    return None if raw is None else whole_number(raw, "DIA-NN", field)
+
+
+def _cfg_number(lines: list[str], regex: str, field: str) -> float | None:
+    """Read an optional number from DIA-NN's free-text cfg block."""
+    raw = _extract_with_regex(lines, regex)
+    return None if raw is None else number(raw, "DIA-NN", field)
 
 
 def _extract_modifications(
@@ -453,20 +459,20 @@ def _from_cfg(lines: list[str]) -> DiannParameterData:
         "ident_fdr_protein": None,
         "enable_match_between_runs": bool(re.search(_MBR_FLAG, "".join(lines))),
         "enzyme": _normalize_enzyme(f"{cleavage_text},!{exclusion_text.strip('*')}"),
-        "allowed_miscleavages": _cfg_int(lines, _MISSED_CLEAVAGES),
-        "min_peptide_length": _cfg_int(lines, _MIN_PEP_LEN),
-        "max_peptide_length": _cfg_int(lines, _MAX_PEP_LEN),
-        "min_precursor_charge": _cfg_int(lines, _MIN_Z),
-        "max_precursor_charge": _cfg_int(lines, _MAX_Z),
-        "max_mods": _cfg_int(lines, _MAX_MODS) or 0,
+        "allowed_miscleavages": _cfg_int(lines, _MISSED_CLEAVAGES, "missed cleavages"),
+        "min_peptide_length": _cfg_int(lines, _MIN_PEP_LEN, "min peptide length"),
+        "max_peptide_length": _cfg_int(lines, _MAX_PEP_LEN, "max peptide length"),
+        "min_precursor_charge": _cfg_int(lines, _MIN_Z, "min precursor charge"),
+        "max_precursor_charge": _cfg_int(lines, _MAX_Z, "max precursor charge"),
+        "max_mods": _cfg_int(lines, _MAX_MODS, "variable modifications") or 0,
         "quantification_method": _extract_with_regex(lines, _QUANT_MODE, search_all=True)
         or "QuantUMS high-precision",
         "fixed_mods": _extract_modifications(lines, [_FIXED_MODS_1, _FIXED_MODS_2], ModType.fixed),
         "variable_mods": _extract_modifications(lines, [_VAR_MODS], ModType.variable),
-        "min_fragment_mz": _cfg_int(lines, _MIN_MZ_FRAG),
-        "max_fragment_mz": _cfg_int(lines, _MAX_MZ_FRAG),
-        "min_precursor_mz": _cfg_int(lines, _MIN_MZ_PREC),
-        "max_precursor_mz": _cfg_int(lines, _MAX_MZ_PREC),
+        "min_fragment_mz": _cfg_number(lines, _MIN_MZ_FRAG, "min fragment m/z"),
+        "max_fragment_mz": _cfg_number(lines, _MAX_MZ_FRAG, "max fragment m/z"),
+        "min_precursor_mz": _cfg_number(lines, _MIN_MZ_PREC, "min precursor m/z"),
+        "max_precursor_mz": _cfg_number(lines, _MAX_MZ_PREC, "max precursor m/z"),
     }
     if re.search(_NORMALISATION_DISABLED, "".join(lines)):
         out["abundance_normalization_ions"] = "None"

@@ -157,3 +157,34 @@ def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: 
     """An input error, not a KeyError, ValueError or IndexError escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(BytesIO(source))
+
+
+@pytest.mark.parametrize(
+    ("fixture", "unit", "stated", "value"),
+    [
+        ("Spectronaut_static.txt", "Th", "0.5", 0.5),
+        ("Spectronaut_static.txt", "Th", "7,5", 7.5),
+        ("Spectronaut_relative.txt", "ppm", "7.5", 7.5),
+        ("Spectronaut_relative.txt", "ppm", "7,5", 7.5),
+    ],
+)
+def test_a_decimal_tolerance_keeps_its_fraction(
+    fixture: str, unit: str, stated: str, value: float
+) -> None:
+    """``0.5`` Th is half a Thomson, not zero; some exports write a decimal comma."""
+    source = _settings_with(
+        f"MS1 Tolerance ({unit}):\t5", f"MS1 Tolerance ({unit}):\t{stated}", fixture
+    )
+    params = extract_params(BytesIO(source))
+    assert params.precursor_mass_tolerance is not None
+    assert params.precursor_mass_tolerance.value == value
+    assert params.fragment_mass_tolerance is not None
+    assert params.fragment_mass_tolerance.value == 5
+
+
+def test_an_empty_tolerance_is_a_params_error() -> None:
+    source = _settings_with(
+        "MS1 Tolerance (Th):\t5", "MS1 Tolerance (Th):", "Spectronaut_static.txt"
+    )
+    with pytest.raises(ParamsError, match=r"MS1 Tolerance \(Th\) must be a number, not ''"):
+        extract_params(BytesIO(source))

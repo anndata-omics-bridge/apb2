@@ -4,6 +4,11 @@
 
 - **Breaking**, i2MassChroQ rules 5: `ProForma_peptidoform` and `ProForma_ion` carry Unimod accessions instead of i2MassChroQ's PSI-MOD ones, each the Unimod entry PSI-MOD cross-references: `PEPM[MOD:00719]TC[MOD:00397]IDEK` becomes `PEPM[UNIMOD:35]TC[UNIMOD:4]IDEK`. Modifications i2MassChroQ writes on the first residue become N-terminal: `A[MOD:00394]SPEPTIDEK` becomes `[UNIMOD:1]-ASPEPTIDEK`, `Q[MOD:01160]…` `[UNIMOD:385]-Q…`, `E[MOD:00704]…` `[UNIMOD:23]-E…`; `[42]-` becomes `[UNIMOD:1]-`. The vendor's column stays as the new var column `ProForma`
 - The modification registry adds Ammonia-loss (UNIMOD:385) and Dehydrated (UNIMOD:23) at any N-terminus. Where an entry naming a residue and terminus-wide entries share a mass, the mass lookup picks the residue's: FragPipe's `-17.0265` and `-18.0106` stay Gln->pyro-Glu and Glu->pyro-Glu
+- Spectronaut parameters: a decimal tolerance keeps its fraction, `MS1 Tolerance (Th): 0.5` is 0.5 Th instead of 0, and a decimal comma reads as in the q-value cutoffs; text or an empty tolerance raises `ParamsError`
+- AlphaDIA parameters: `missed_cleavages`, `max_var_mod_num` and the `precursor_len`/`precursor_charge` bounds must be whole numbers (`1.0` still reads as 1) instead of being truncated; `mbr_step_enabled` must be `True` or `False` instead of reading anything else as `False`
+- DIA-NN parameters: a `--cfg` log's "set to" line with text instead of a number raises `ParamsError` instead of reporting the setting as absent; its m/z bounds keep their decimals
+- PEAKS parameters: a file without the `Precursor Mass Error Tolerance:` line every PEAKS report states raises `ParamsError` instead of parsing to an empty record
+- MetaMorpheus parameters: the version file must start with `MetaMorpheus: version <version>`; another text file raises `ParamsError` instead of giving a nonsense version
 
 ## 2026-12-08
 

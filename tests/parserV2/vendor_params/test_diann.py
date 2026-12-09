@@ -260,6 +260,22 @@ def _log_with(old: str, new: str, fixture: str = _BASE_LOG) -> bytes:
             "invalid `unimod` format",
             id="--unimod4 C",
         ),
+        pytest.param(
+            _log_with(
+                "missed cleavages set to 2", "missed cleavages set to two", "DIANN_cfg_settings.txt"
+            ),
+            "DIA-NN missed cleavages must be a whole number, not 'two'",
+            id="cfg missed cleavages two",
+        ),
+        pytest.param(
+            _log_with(
+                "Min precursor charge set to 2",
+                "Min precursor charge set to 2.5",
+                "DIANN_cfg_settings.txt",
+            ),
+            "DIA-NN min precursor charge must be a whole number, not '2.5'",
+            id="cfg min precursor charge 2.5",
+        ),
         pytest.param(b"\x1f\x8b\x08\x00\xff\xfe", "must be UTF-8 text", id="binary bytes"),
     ],
 )
@@ -267,3 +283,11 @@ def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: 
     """An input error, not a KeyError, TypeError or ValueError escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(io.BytesIO(source))
+
+
+def test_a_decimal_cfg_mz_keeps_its_fraction() -> None:
+    """The cfg block's ``380.5`` m/z bound is 380.5, not 380."""
+    source = _log_with(
+        "Min precursor m/z set to 380", "Min precursor m/z set to 380.5", "DIANN_cfg_settings.txt"
+    )
+    assert extract_params(io.BytesIO(source)).min_precursor_mz == 380.5

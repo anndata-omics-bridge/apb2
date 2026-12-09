@@ -52,15 +52,34 @@ _MODIFICATION_DELIMITER = ";"
 _ENZYME_MAP = {"trypsin": "Trypsin", "trypsin/p": "Trypsin/P"}
 
 
+def _whole(text: str, key: str) -> int:
+    """Read an integer AlphaDIA prints as text, ``1`` or ``1.0``; any other value is an error."""
+    stated = text.strip()
+    message = f"AlphaDIA {key} must be a whole number, not {stated!r}"
+    try:
+        value = float(stated)
+    except ValueError as error:
+        raise ParamsError(message) from error
+    if not value.is_integer():
+        raise ParamsError(message)
+    return int(value)
+
+
 def _count(scalars: dict[str, str], key: str) -> int | None:
-    """Read an integer setting AlphaDIA prints as text; a decimal is truncated."""
+    """Read an optional integer setting."""
+    value = scalars.get(key)
+    return None if value is None else _whole(value, key)
+
+
+def _flag(scalars: dict[str, str], key: str) -> bool | None:
+    """Read an optional ``True``/``False`` setting."""
     value = scalars.get(key)
     if value is None:
         return None
-    try:
-        return int(float(value.strip()))
-    except (ValueError, OverflowError) as error:
-        raise ParamsError(f"AlphaDIA {key} must be a whole number, not {value!r}") from error
+    text = value.strip()
+    if text not in {"True", "False"}:
+        raise ParamsError(f"AlphaDIA {key} must be True or False, not {value!r}")
+    return text == "True"
 
 
 def _clean(line: str) -> str:
@@ -96,8 +115,8 @@ def _homogenize_mods(mod_string: str | None, mod_type: ModType) -> list[Searched
     return modifications(out, mod_type)
 
 
-def _nested_range(lines: list[str], start: int) -> tuple[int, int] | None:
-    """Read the two-line ``min``/``max`` block that follows a bare range key.
+def _nested_range(lines: list[str], start: int, key: str) -> tuple[int, int] | None:
+    """Read the two-item ``- min``/``- max`` list that follows a bare range key.
 
     ``precursor_len:`` and friends print their bounds on the following indented
     lines rather than inline.
@@ -107,10 +126,9 @@ def _nested_range(lines: list[str], start: int) -> tuple[int, int] | None:
         cleaned = _effective_value(_clean(raw))
         if not cleaned:
             continue
-        match = re.search(r"-?\d+", cleaned)
-        if match is None:
+        if not cleaned.startswith("-"):
             break
-        found.append(int(match.group(0)))
+        found.append(_whole(cleaned.removeprefix("-"), key))
         if len(found) == 2:
             return found[0], found[1]
     return None
@@ -158,7 +176,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         key, value = key.strip(), _effective_value(value)
 
         if not value and key in {"precursor_len", "precursor_charge"}:
-            bounds = _nested_range(lines, index)
+            bounds = _nested_range(lines, index, key)
             if bounds is not None and key not in ranges:
                 ranges[key] = bounds
             continue
@@ -174,7 +192,6 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
     fdr = None if raw_fdr is None else number(raw_fdr.strip(), "AlphaDIA", "fdr")
     length = ranges.get("precursor_len")
     charge = ranges.get("precursor_charge")
-    mbr = scalars.get("mbr_step_enabled")
     precursor_tolerance = scalars.get("target_ms1_tolerance")
     fragment_tolerance = scalars.get("target_ms2_tolerance")
 
@@ -186,7 +203,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         acquisition_method="DIA",
         ident_fdr_psm=fdr,
         ident_fdr_protein=fdr,
-        enable_match_between_runs=mbr.strip() == "True" if mbr is not None else None,
+        enable_match_between_runs=_flag(scalars, "mbr_step_enabled"),
         precursor_mass_tolerance=(
             None if precursor_tolerance is None else _ppm(precursor_tolerance)
         ),

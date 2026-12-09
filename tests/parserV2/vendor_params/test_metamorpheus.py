@@ -72,9 +72,24 @@ _PRECURSOR_TOLERANCE = 'PrecursorMassTolerance = "±10.0000 PPM"'
             "not a MetaMorpheus search-task TOML",
             id="broken TOML",
         ),
-        pytest.param(_TOML, b"", "version report is empty", id="empty version file"),
+        pytest.param(_TOML, b"", "not a MetaMorpheus version report", id="empty version file"),
         pytest.param(
-            _TOML, b"MetaMorpheus: version\n", "has no version value", id="short version file"
+            _TOML,
+            b"MetaMorpheus: version\n",
+            "not a MetaMorpheus version report",
+            id="short version file",
+        ),
+        pytest.param(
+            _TOML,
+            (PROTEOBENCH_PARAMS / "DIANN_1.7.16.log.txt").read_bytes(),
+            "not a MetaMorpheus version report",
+            id="DIA-NN log as version file",
+        ),
+        pytest.param(
+            (PROTEOBENCH_PARAMS / "fragpipe.workflow").read_bytes(),
+            _TOML,
+            "not a MetaMorpheus version report",
+            id="FragPipe workflow as version file",
         ),
         pytest.param(_VERSION, _VERSION, "one TOML file and one version", id="two version files"),
         pytest.param(_TOML, _TOML, "one TOML file and one version", id="two TOML files"),

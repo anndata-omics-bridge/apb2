@@ -27,6 +27,9 @@ def _setting(lines: list[str], *terms: str) -> str | None:
 
 _Source = Path | IO[bytes] | IO[str]
 
+# The one setting every PEAKS parameter report states; a file without it is not one.
+_REPORT_LABEL = "Precursor Mass Error Tolerance:"
+
 # PEAKS modification tokens -> ProForma-style names (ports ProteoBench's
 # ``peaks.MODIFICATION_MAPPING``). Applied via ``MAP.get(mod, mod)`` so
 # unrecognized modifications pass through unchanged.
@@ -132,6 +135,11 @@ def extract_params(source: _Source) -> Parameters:
     Extracts metadata only; these settings never filter the exported measurements.
     """
     lines = read_lines(source, strip=True)
+    if not any(line.startswith(_REPORT_LABEL) for line in lines):
+        raise ParamsError(
+            f"not a PEAKS parameter report: no line starts with {_REPORT_LABEL!r}, "
+            "which every PEAKS report states"
+        )
 
     version = _setting(lines, "PEAKS Version:")
     peptide_range = _range_setting(

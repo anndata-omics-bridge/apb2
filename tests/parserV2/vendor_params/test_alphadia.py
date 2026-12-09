@@ -150,6 +150,21 @@ def _log_with(old: str, new: str) -> bytes:
             "AlphaDIA max_var_mod_num must be a whole number, not 'nan'",
             id="max_var_mod_num: nan",
         ),
+        pytest.param(
+            _log_with("missed_cleavages: 1", "missed_cleavages: 1.7"),
+            "AlphaDIA missed_cleavages must be a whole number, not '1.7'",
+            id="missed_cleavages: 1.7",
+        ),
+        pytest.param(
+            _log_with("- 6 [user defined", "- 6.5 [user defined"),
+            "AlphaDIA precursor_len must be a whole number, not '6.5'",
+            id="precursor_len bound 6.5",
+        ),
+        pytest.param(
+            _log_with("mbr_step_enabled: False", "mbr_step_enabled: maybe"),
+            "AlphaDIA mbr_step_enabled must be True or False, not 'maybe'",
+            id="mbr_step_enabled: maybe",
+        ),
         pytest.param(b"\x1f\x8b\x08\x00\xff\xfe", "must be UTF-8 text", id="binary bytes"),
     ],
 )
@@ -157,3 +172,9 @@ def test_a_missing_or_malformed_field_is_a_params_error(source: bytes, message: 
     """An input error, not a ValueError or OverflowError escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(io.BytesIO(source))
+
+
+def test_a_whole_number_written_as_a_decimal_is_read() -> None:
+    """``1.0`` missed cleavages is one; only a fraction is an error."""
+    params = extract_params(io.BytesIO(_log_with("missed_cleavages: 1", "missed_cleavages: 1.0")))
+    assert params.allowed_miscleavages == 1

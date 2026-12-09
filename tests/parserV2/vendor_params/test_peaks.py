@@ -14,6 +14,12 @@ from parserV2.vendor_params import proteobench_params
 
 PROTEOBENCH_PARAMS = Path(__file__).resolve().parent / "params"
 
+
+def _report(settings: str) -> StringIO:
+    """A PEAKS report of ``settings`` after the tolerance line every report starts with."""
+    return StringIO(f"Precursor Mass Error Tolerance: 20 ppm\n{settings}")
+
+
 CASES = [
     "PEAKS_parameters.txt",
     "PEAKS_parameters_DDA.txt",
@@ -121,7 +127,7 @@ def test_peaks_matches_proteobench(txt_name: str) -> None:
 )
 def test_peaks_rejects_malformed_stated_settings(settings: str, message: str) -> None:
     with pytest.raises((ParamsError, ValidationError), match=message):
-        extract_params(StringIO(settings))
+        extract_params(_report(settings))
 
 
 def _peaks_with(setting: str, replacement: str) -> bytes:
@@ -237,7 +243,7 @@ def test_peaks_reads_diapasef_report_without_peptide_or_protein_fdr() -> None:
 def test_peaks_setting_units_absence_and_precedence(
     settings: str, expected: dict[str, object]
 ) -> None:
-    parsed = extract_params(StringIO(settings)).model_dump(mode="json")
+    parsed = extract_params(_report(settings)).model_dump(mode="json")
     assert {key: parsed[key] for key in expected} == expected
 
 
@@ -255,13 +261,34 @@ Max Variable PTM Per Peptide: 1
 Other List:
 - Also not a modification
 """
-    params = extract_params(StringIO(text))
+    params = extract_params(_report(text))
     assert params.fixed_mods == []
     assert [mod.accession for mod in params.variable_mods] == ["UNIMOD:1"]
     old = extract_params(
-        StringIO("Variable Modifications:\n- Acetylation (Protein N-term) (+42.01)")
+        _report("Variable Modifications:\n- Acetylation (Protein N-term) (+42.01)")
     )
     assert params.variable_mods == old.variable_mods
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "DIANN_1.7.16.log.txt",
+        "fragpipe.workflow",
+        "spectronaut_Experiment1_ExperimentSetupOverview_BGS_Factory_Settings.txt",
+        "sage_parameterfile.json",
+        "mqpar1.5.3.30_MBR.xml",
+    ],
+)
+def test_another_vendors_parameter_file_is_not_a_peaks_report(name: str) -> None:
+    """Without the tolerance line every PEAKS report states, the file is refused, not empty."""
+    with pytest.raises(ParamsError, match="not a PEAKS parameter report"):
+        extract_params(PROTEOBENCH_PARAMS / name)
+
+
+def test_an_empty_file_is_not_a_peaks_report() -> None:
+    with pytest.raises(ParamsError, match="not a PEAKS parameter report"):
+        extract_params(StringIO(""))
 
 
 # --- a fixture pinned against ProteoBench's current runtime, not a checked-in CSV -----------

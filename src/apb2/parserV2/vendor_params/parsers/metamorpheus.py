@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,7 @@ _Source = Path | IO[bytes] | IO[str]
 
 # MetaMorpheus names its protease in lowercase; the canonical display names are APB's.
 _ENZYME_MAP = {"trypsin": "Trypsin", "trypsin/p": "Trypsin/P"}
+_VERSION_LINE = re.compile(r"MetaMorpheus: version (\S+)")
 _TERMINI = {
     "(Prot N-Term)": "Protein N-term",
     "(Pep N-Term)": "N-term",
@@ -96,7 +98,7 @@ class SettingsFile:
 class VersionFile:
     """An input recognized as the MetaMorpheus version report."""
 
-    first_line: str
+    version: str
 
 
 def _format_tolerance(tolerance: str, field: str) -> MassTolerance:
@@ -166,10 +168,14 @@ def _try_load(source: _Source) -> SettingsFile | VersionFile:
         except tomllib.TOMLDecodeError as error:
             raise ParamsError(f"not a MetaMorpheus search-task TOML: {error}") from error
         return SettingsFile(MetaMorpheusSettings.model_validate(raw_document))
-    lines = text.splitlines()
-    if not lines:
-        raise ParamsError("MetaMorpheus version report is empty")
-    return VersionFile(lines[0].strip())
+    first_line = text.splitlines()[0].strip() if text else ""
+    match = _VERSION_LINE.fullmatch(first_line)
+    if match is None:
+        raise ParamsError(
+            "not a MetaMorpheus version report: its first line must read "
+            f"'MetaMorpheus: version <version>', not {first_line[:80]!r}"
+        )
+    return VersionFile(match[1])
 
 
 def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
@@ -182,13 +188,10 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
     search = settings_file.settings.search
     digestion = common.digestion
     precursor = common.precursor_deconvolution
-    version_parts = version_file.first_line.split()
-    if len(version_parts) < 3:
-        raise ParamsError("MetaMorpheus version report has no version value")
 
     return Parameters(
         software_name="MetaMorpheus",
-        software_version=version_parts[2],
+        software_version=version_file.version,
         search_engine="MetaMorpheus",
         enzyme=_ENZYME_MAP.get(digestion.protease.lower(), digestion.protease),
         allowed_miscleavages=digestion.max_missed_cleavages,

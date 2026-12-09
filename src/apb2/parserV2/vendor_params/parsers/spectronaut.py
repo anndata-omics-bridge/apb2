@@ -33,10 +33,10 @@ _VENDOR_SYSTEM_MAP = {
     "Thermo": "Thermo Orbitrap",
     "Bruker": "TOF",
 }
-_MS1_STATIC = re.compile(r"MS1 Tolerance \(Th\):\s*(\d*)")
-_MS2_STATIC = re.compile(r"MS2 Tolerance \(Th\):\s*(\d*)")
-_MS1_RELATIVE = re.compile(r"MS1 Tolerance \(ppm\):\s*(\d*)")
-_MS2_RELATIVE = re.compile(r"MS2 Tolerance \(ppm\):\s*(\d*)")
+_MS1_STATIC = re.compile(r"MS1 Tolerance \(Th\):\s*(\S*)")
+_MS2_STATIC = re.compile(r"MS2 Tolerance \(Th\):\s*(\S*)")
+_MS1_RELATIVE = re.compile(r"MS1 Tolerance \(ppm\):\s*(\S*)")
+_MS2_RELATIVE = re.compile(r"MS2 Tolerance \(ppm\):\s*(\S*)")
 _MAIN_SEARCH = re.compile(r"Main Search:\s*(.*)")
 # Spectronaut's calibration mode names the unit its two tolerance lines carry.
 _CALIBRATION_PATTERNS = {
@@ -66,12 +66,17 @@ def _homogenize_mods(raw_mods: str | None, mod_type: ModType) -> list[SearchedMo
     )
 
 
+def _decimal(text: str, field: str) -> float:
+    """Read a Spectronaut number, which uses a locale decimal comma in some exports."""
+    return number(text.replace(",", "."), "Spectronaut", field)
+
+
 def _qvalue(lines: list[str], term: str) -> Probability | None:
-    """Read a Spectronaut q-value cutoff, which uses a locale decimal comma in some exports."""
+    """Read a Spectronaut q-value cutoff."""
     raw = settings_value(lines, term)
     if raw is None:
         return None
-    return number(raw.replace(",", "."), "Spectronaut", term.removesuffix(":"))
+    return _decimal(raw, term.removesuffix(":"))
 
 
 def _anchored_value(lines: list[str], term: str) -> str | None:
@@ -133,12 +138,12 @@ def _extract_tolerances(
     return (
         MassTolerance(
             mode="absolute",
-            value=number(ms1, "Spectronaut", f"MS1 Tolerance ({unit})"),
+            value=_decimal(ms1, f"MS1 Tolerance ({unit})"),
             unit=tolerance_unit(unit),
         ),
         MassTolerance(
             mode="absolute",
-            value=number(ms2, "Spectronaut", f"MS2 Tolerance ({unit})"),
+            value=_decimal(ms2, f"MS2 Tolerance ({unit})"),
             unit=tolerance_unit(unit),
         ),
     )
