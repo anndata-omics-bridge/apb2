@@ -15,6 +15,9 @@ from types import MappingProxyType
 
 from pydantic import BaseModel, ConfigDict, Field
 
+_TERMINUS_TARGETS = frozenset({"N-term", "C-term", "Protein N-term", "Protein C-term"})
+"""Targets naming a terminus rather than a residue."""
+
 
 class UnimodEntry(BaseModel):
     """One canonical modification record."""
@@ -121,8 +124,10 @@ class UnimodRegistry:
     ) -> UnimodMatch | UnrecognizedUnimodMass:
         """Find one canonical modification by monoisotopic mass within tolerance.
 
-        Unknown masses return a tagged result. An ambiguous match raises because silently choosing
-        one identity would corrupt the search-parameter record.
+        Unknown masses return a tagged result. Where an entry naming a residue and terminus-wide
+        entries share the mass, the residue's entry wins: Gln->pyro-Glu (Q) over Ammonia-loss
+        (any N-terminus). Any other ambiguous match raises because silently choosing one identity
+        would corrupt the search-parameter record.
 
         Args:
             mass_delta: Monoisotopic mass delta to match.
@@ -147,6 +152,9 @@ class UnimodRegistry:
                 abs_tol=tolerance,
             )
         ]
+        residue_entries = [entry for entry in matches if not set(entry.target) <= _TERMINUS_TARGETS]
+        if len(matches) > 1 and len(residue_entries) == 1:
+            return UnimodMatch(residue_entries[0])
         if len(matches) > 1:
             accessions = ", ".join(entry.accession for entry in matches)
             raise ValueError(

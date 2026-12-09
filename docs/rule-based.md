@@ -331,6 +331,7 @@ A token pattern names each capture group `nterm`, `cterm` or `residue`. The grou
 - DIA-NN's rule treats `…C(UniMod:4)` as a residue modification on cysteine
 - AlphaPept treats `cC…` as a token before cysteine. Its pattern `^(?P<nterm>a)` names N-terminal acetyl
 - PEAKS writes N-terminal acetyl after the first residue or its carbamidomethyl token. The pattern captures both positions with `(?:(?<=^[A-Z])|(?<=^C\(\+57\.02\)))\((?P<nterm>\+42\.01|\+42\.0106)\)`
+- i2MassChroQ writes ProForma with PSI-MOD accessions, and its `modification_map` maps each to the Unimod entry PSI-MOD cross-references: `C[MOD:00397]` becomes `C[UNIMOD:4]`, `M[MOD:00719]` `M[UNIMOD:35]`. It writes N-terminal acetyl, ammonia loss and dehydration on the first residue (`A[MOD:00394]S…`, `Q[MOD:01160]…`, `C[MOD:00397][MOD:01160]…`, `E[MOD:00704]…`); its pattern captures those tokens as `nterm`, so `A[MOD:00394]S…` becomes `[UNIMOD:1]-AS…`
 
 Outside a declared token, the parser accepts the twenty amino acid letters plus `U`, `O`, `B`, `J`, `Z` and `X`. It strips `_`, `-` and `.` only at the ends. Other characters raise `UnrecognizedSequenceCharacterError`. Anchor terminal forms such as FragPipe's `n[…]` and `c[…]` and ProForma's `[…]-` and `-[…]` in the token pattern. Use `marker_pattern` to strip vendor markers such as AlphaPept's `_decoy` suffix before tokenizing.
 

@@ -20,14 +20,15 @@ def _entry(
     mass_delta: float,
     *,
     aliases: list[str] | None = None,
+    target: str = "M",
 ) -> UnimodEntry:
     """Construct one focused validated registry entry."""
     return UnimodEntry(
         accession=accession,
         name=name,
         aliases=[] if aliases is None else aliases,
-        target=["M"],
-        position="Anywhere",
+        target=[target],
+        position="N-term" if target == "N-term" else "Anywhere",
         mass_delta=mass_delta,
     )
 
@@ -38,6 +39,8 @@ def _entry(
         ("UNIMOD:1", "UNIMOD:1"),
         ("oxidation", "UNIMOD:35"),
         (" Carbamidomethylation ", "UNIMOD:4"),
+        ("Ammonia-loss", "UNIMOD:385"),
+        ("Dehydrated", "UNIMOD:23"),
     ],
 )
 def test_packaged_json_loads_and_resolves_names(identity: str, accession: str) -> None:
@@ -76,6 +79,32 @@ def test_registry_rejects_ambiguous_mass() -> None:
 
     with pytest.raises(ValueError, match="UNIMOD:TEST1, UNIMOD:TEST2"):
         registry.find_by_mass(10.0, tolerance=0.001)
+
+
+@pytest.mark.parametrize(
+    ("mass", "accession"), [(-17.026549, "UNIMOD:28"), (-18.010565, "UNIMOD:27")]
+)
+def test_a_pyro_glu_mass_names_the_residue_entry_not_the_terminal_loss(
+    mass: float, accession: str
+) -> None:
+    """Gln->pyro-Glu (Q) and Ammonia-loss (any N-terminus) share a mass; the residue's wins."""
+    result = UNIMOD_REGISTRY.find_by_mass(mass)
+
+    assert isinstance(result, UnimodMatch)
+    assert result.entry.accession == accession
+
+
+def test_a_residue_entry_wins_a_mass_tie_but_two_terminal_entries_do_not() -> None:
+    residue = _entry("UNIMOD:TEST1", "Residue", 10.0, target="Q")
+    terminal = _entry("UNIMOD:TEST2", "Terminal", 10.0, target="N-term")
+    other_terminal = _entry("UNIMOD:TEST3", "Other terminal", 10.0, target="N-term")
+
+    result = UnimodRegistry((residue, terminal)).find_by_mass(10.0)
+
+    assert isinstance(result, UnimodMatch)
+    assert result.entry is residue
+    with pytest.raises(ValueError, match="UNIMOD:TEST2, UNIMOD:TEST3"):
+        UnimodRegistry((terminal, other_terminal)).find_by_mass(10.0)
 
 
 def test_registry_rejects_duplicate_accessions() -> None:

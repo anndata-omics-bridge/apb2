@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "4",
+  "file_version": "5",
   "software_name": "i2MassChroQ",
   "software_version_pattern": "^1\\..*",
   "hierarchy": "lfq",
@@ -30,11 +30,18 @@
             "obs": [{"name": "rawfile", "source": "rawfile"}],
             "var": [
               {"name": "sequence", "source": "sequence"},
-              {"name": "ProForma_peptidoform", "source": "ProForma"},
+              {"name": "ProForma", "source": "ProForma"},
               {"name": "charge", "source": "charge", "type": "integer"},
               {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
               {"name": "apb_Decoy", "how": "unmarked"},
               {"name": "apb_Contaminant", "how": "unmarked"},
+              {
+                "name": "ProForma_peptidoform",
+                "inputs": ["ProForma"],
+                "how": "proforma_sequence",
+                "case_sensitive": true,
+                "unknown_policy": "preserve"
+              },
               {"name": "ProForma_peptide", "inputs": ["sequence"], "how": "stripped_sequence"},
               {
                 "name": "ProForma_ion",
@@ -46,9 +53,19 @@
           "sequence_syntax": {
             "vendor_sequence": {
               "parser": "token_regex",
-              "token_pattern": "^\\[(?P<nterm>[^\\]]+)\\]-|-\\[(?P<cterm>[^\\]]+)\\]$|\\[(?P<residue>[^\\]]+)\\]",
+              "token_pattern": "(?:^\\[|(?<=^[A-Z])\\[(?=(?:MOD:00394|MOD:01160|MOD:00704)\\])|(?<=^C\\[MOD:00397\\])\\[(?=MOD:01160\\]))(?P<nterm>[^\\]]+)\\]-?|-\\[(?P<cterm>[^\\]]+)\\]$|\\[(?P<residue>[^\\]]+)\\]",
               "token_position": "after_residue"
             }
+          },
+          "modification_map": {
+            "MOD:00397": "UNIMOD:4",
+            "MOD:00425": "UNIMOD:35",
+            "MOD:00719": "UNIMOD:35",
+            "MOD:00394": "UNIMOD:1",
+            "MOD:00408": "UNIMOD:1",
+            "42": "UNIMOD:1",
+            "MOD:01160": "UNIMOD:385",
+            "MOD:00704": "UNIMOD:23"
           }
         }
       }

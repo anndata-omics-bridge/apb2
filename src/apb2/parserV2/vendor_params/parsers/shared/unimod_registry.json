@@ -32,6 +32,14 @@
       "mass_delta": 79.966331
     },
     {
+      "accession": "UNIMOD:23",
+      "name": "Dehydrated",
+      "aliases": ["Dehydration"],
+      "target": ["N-term"],
+      "position": "N-term",
+      "mass_delta": -18.010565
+    },
+    {
       "accession": "UNIMOD:27",
       "name": "Glu->pyro-Glu",
       "target": ["E"],
@@ -58,6 +66,14 @@
       "target": ["K"],
       "position": "Anywhere",
       "mass_delta": 114.042927
+    },
+    {
+      "accession": "UNIMOD:385",
+      "name": "Ammonia-loss",
+      "aliases": ["Loss of ammonia"],
+      "target": ["N-term"],
+      "position": "N-term",
+      "mass_delta": -17.026549
     }
   ]
 }

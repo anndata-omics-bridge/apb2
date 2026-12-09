@@ -1,5 +1,10 @@
 # Changes
 
+## 2026-12-09
+
+- **Breaking**, i2MassChroQ rules 5: `ProForma_peptidoform` and `ProForma_ion` carry Unimod accessions instead of i2MassChroQ's PSI-MOD ones, each the Unimod entry PSI-MOD cross-references: `PEPM[MOD:00719]TC[MOD:00397]IDEK` becomes `PEPM[UNIMOD:35]TC[UNIMOD:4]IDEK`. Modifications i2MassChroQ writes on the first residue become N-terminal: `A[MOD:00394]SPEPTIDEK` becomes `[UNIMOD:1]-ASPEPTIDEK`, `Q[MOD:01160]…` `[UNIMOD:385]-Q…`, `E[MOD:00704]…` `[UNIMOD:23]-E…`; `[42]-` becomes `[UNIMOD:1]-`. The vendor's column stays as the new var column `ProForma`
+- The modification registry adds Ammonia-loss (UNIMOD:385) and Dehydrated (UNIMOD:23) at any N-terminus. Where an entry naming a residue and terminus-wide entries share a mass, the mass lookup picks the residue's: FragPipe's `-17.0265` and `-18.0106` stay Gln->pyro-Glu and Glu->pyro-Glu
+
 ## 2026-12-08
 
 - **Breaking**, MSAngel rules 7 and ProlineStudio rules 5: the ion's `Proteins` (`fasta_accessions`) lists the accessions of every protein set the ion sheet lists it under, not of the best-ranked set only; `GSELQNYFTK/2`, under `P61221|ABCE1_HUMAN` and `Q03195|RLI1_YEAST`, lists both. `protein_assignment` stays `samesets_accessions` of the best-ranked set. New var columns `all_samesets_accessions` and `all_subsets_accessions`
