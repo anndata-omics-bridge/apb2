@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -435,6 +436,7 @@ def test_sidecar_publication_replaces_atomically_and_preserves_artifact(tmp_path
     assert not list(tmp_path.glob("*.tmp"))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="file modes follow the umask on POSIX only")
 def test_sidecar_gets_the_mode_open_gives_a_new_file(tmp_path: Path) -> None:
     artifact = tmp_path / "result.h5mu"
     artifact.write_bytes(b"valid artifact")

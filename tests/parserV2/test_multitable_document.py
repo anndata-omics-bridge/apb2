@@ -114,7 +114,7 @@ def test_split_output_conflicts_fail_before_any_write(
     _source(tmp_path / "proteins.tsv")
     target = tmp_path / "result.h5mu"
     if existing:
-        target.write_text("user result")
+        target.write_text("user result", encoding="utf-8")
     with pytest.raises(ConversionError, match=message):
         convert_all_from_rule_config(
             data=tmp_path,
@@ -125,7 +125,7 @@ def test_split_output_conflicts_fail_before_any_write(
             checks="standard",
         )
     if existing:
-        assert target.read_text() == "user result"
+        assert target.read_text(encoding="utf-8") == "user result"
     assert not list(tmp_path.glob("result.*.h5mu"))
 
 
@@ -159,7 +159,7 @@ def test_published_authoring_schema_describes_tables_not_runtime_paths() -> None
     assert "tables" in properties
     assert not {"path", "input", "base", "levels"}.intersection(properties)
     published = artifact_path().with_name("document.schema.json")
-    assert json.loads(published.read_text()) == schema
+    assert json.loads(published.read_text(encoding="utf-8")) == schema
 
 
 @pytest.mark.parametrize("version", ["0.4", "0.5"])
@@ -308,7 +308,7 @@ def test_explicit_present_malformed_table_preserves_existing_output(
             checks="standard",
         )
     assert target.read_bytes() == b"existing artifact"
-    assert sidecar_path(target).read_text() == "existing sidecar"
+    assert sidecar_path(target).read_text(encoding="utf-8") == "existing sidecar"
 
 
 def test_explicit_requested_missing_table_has_focused_error(tmp_path: Path) -> None:

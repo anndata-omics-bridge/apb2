@@ -6,6 +6,7 @@ import copy
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -169,7 +170,7 @@ def test_convert_with_rule_config_writes_h5ad(tmp_path: Path) -> None:
     level = written.uns["peptidoform_ion"][NAMESPACE][PARSE_NAMESPACE]["provenance"]
     assert "rule_selection_method" not in level
     assert json.loads(str(level["rule_json"]))["software_name"] == "CliTest"
-    representation = json.loads(sidecar_path(tmp_path / "out.h5ad").read_text())
+    representation = json.loads(sidecar_path(tmp_path / "out.h5ad").read_text(encoding="utf-8"))
     assert representation["levels"][0]["dimensions"] == {
         "observations": 2,
         "variables": 2,
@@ -182,22 +183,17 @@ def test_convert_writes_optional_separate_timing_file(tmp_path: Path) -> None:
     rule_config = tmp_path / "rules.json"
     rule_config.write_text(json.dumps(_DOCUMENT), encoding="utf-8")
     timings = tmp_path / "converted.timings.json"
-    previous = os.umask(0o022)
-    try:
-        status = convert(
-            report,
-            "peptidoform_ion",
-            ConvertCliOptions(
-                rule_config=rule_config,
-                output=tmp_path / "out",
-                timings_output=timings,
-            ),
-        )
-    finally:
-        os.umask(previous)
+    status = convert(
+        report,
+        "peptidoform_ion",
+        ConvertCliOptions(
+            rule_config=rule_config,
+            output=tmp_path / "out",
+            timings_output=timings,
+        ),
+    )
 
     assert status == 0
-    assert stat.S_IMODE(timings.stat().st_mode) == 0o644
     document = json.loads(timings.read_text(encoding="utf-8"))
     assert document["format"] == "apb-tool-timings"
     assert document["format_version"] == 1
@@ -222,6 +218,31 @@ def test_convert_writes_optional_separate_timing_file(tmp_path: Path) -> None:
     assert not (tmp_path / "again.h5ad").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="file modes follow the umask on POSIX only")
+def test_the_timing_file_gets_the_mode_open_gives_a_new_file(tmp_path: Path) -> None:
+    report = tmp_path / "report.tsv"
+    report.write_text(_TSV, encoding="utf-8")
+    rule_config = tmp_path / "rules.json"
+    rule_config.write_text(json.dumps(_DOCUMENT), encoding="utf-8")
+    timings = tmp_path / "converted.timings.json"
+    previous = os.umask(0o022)
+    try:
+        status = convert(
+            report,
+            "peptidoform_ion",
+            ConvertCliOptions(
+                rule_config=rule_config,
+                output=tmp_path / "out",
+                timings_output=timings,
+            ),
+        )
+    finally:
+        os.umask(previous)
+
+    assert status == 0
+    assert stat.S_IMODE(timings.stat().st_mode) == 0o644
+
+
 def test_convert_without_a_level_writes_every_rule_level_as_mudata(tmp_path: Path) -> None:
     report = tmp_path / "report.tsv"
     report.write_text(_MULTILEVEL_TSV, encoding="utf-8")
@@ -237,7 +258,7 @@ def test_convert_without_a_level_writes_every_rule_level_as_mudata(tmp_path: Pat
     written = mudata.read_h5mu(tmp_path / "out.h5mu")
     assert list(written.mod) == ["peptidoform_ion", "protein"]
     assert list(written.mod) == ["peptidoform_ion", "protein"]
-    representation = json.loads(sidecar_path(tmp_path / "out.h5mu").read_text())
+    representation = json.loads(sidecar_path(tmp_path / "out.h5mu").read_text(encoding="utf-8"))
     assert [level["name"] for level in representation["levels"]] == ["peptidoform_ion", "protein"]
 
 

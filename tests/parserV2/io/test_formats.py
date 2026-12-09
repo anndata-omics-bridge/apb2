@@ -15,6 +15,7 @@ import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
+from scipy import sparse
 
 from apb2.cli.app import reformat as reformat_command
 from apb2.parserV2.parse_quant.data.parsed import (
@@ -316,7 +317,7 @@ def test_layer_diagnostics_survive_storage_and_sidecar_projection(
     assert (
         read_parsed_levels(target).levels["peptidoform_ion"].uns["layer_diagnostics"] == diagnostics
     )
-    sidecar = json.loads(target.with_name(f"{target.name}.apb.json").read_text())
+    sidecar = json.loads(target.with_name(f"{target.name}.apb.json").read_text(encoding="utf-8"))
     assert sidecar["levels"][0]["apb"]["parse"]["layer_diagnostics"] == diagnostics
 
 
@@ -366,7 +367,9 @@ def test_h5mu_stores_a_relation_as_one_matrix_under_its_own_name(tmp_path: Path)
     writer_for(ResultFormat.H5MU).write(annotated_result(), target)
 
     stored = mudata.read_h5mu(target)
-    matrix = stored.varp["protein_group_membership"].tocoo()
+    relation = stored.varp["protein_group_membership"]
+    assert isinstance(relation, sparse.csr_matrix)
+    matrix = relation.tocoo()
 
     # Two ions, then two proteins, then three table members on the MuData's var axis.
     assert list(stored.mod) == ["peptidoform_ion", "protein", "annotation_protein_group_members"]
@@ -1040,7 +1043,7 @@ def test_root_and_level_parts_stay_apart_in_every_format(tmp_path: Path, suffix:
     write_parsed_levels(parsed, target)
     restored = read_parsed_levels(target)
     _assert_result_equal(restored, parsed)
-    representation = json.loads(Path(f"{target}.apb.json").read_text())
+    representation = json.loads(Path(f"{target}.apb.json").read_text(encoding="utf-8"))
     assert representation["format_version"] == "7"
     assert "storage" not in representation["levels"][0]["apb"]
     assert representation["root"]["apb"]["tool"] == root["tool"]
@@ -1328,7 +1331,9 @@ def test_links_between_modalities_sharing_var_labels_survive_without_prefix(
     write_parsed_levels(parsed, target, var_name_prefix=False)
 
     stored = mudata.read_h5mu(target)
-    matrix = stored.varp["feature_mapping"].tocoo()
+    relation = stored.varp["feature_mapping"]
+    assert isinstance(relation, sparse.csr_matrix)
+    matrix = relation.tocoo()
     assert list(stored.var_names) == ["F1", "F2", "F1", "F2"]
     assert set(zip(matrix.row.tolist(), matrix.col.tolist(), strict=True)) == {(0, 3), (1, 2)}
     restored = read_parsed_levels(target).feature_relations["feature_mapping"].coordinates

@@ -35,7 +35,7 @@ def test_software_only_api_preserves_parsed_values_and_rule_provenance() -> None
     source = _sample("fragpipe")
     folder = committed_dir("fragpipe")
     assert folder is not None
-    record = json.loads((folder / "expected.json").read_text())
+    record = json.loads((folder / "expected.json").read_text(encoding="utf-8"))
     (params,) = record["params"]
     with_parameters = ParseRuleCompiler.detect(
         source,

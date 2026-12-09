@@ -168,8 +168,10 @@ def test_metamorpheus_drops_ambiguous_and_random_rt_peaks() -> None:
 
 
 def test_a_wombat_csv_in_a_folder_is_a_preparation_input(tmp_path: Path) -> None:
-    (tmp_path / "peptides.csv").write_text("modified_peptide,protein_group\nPEPTIDEK,P1\n")
-    (tmp_path / "notes.txt").write_text("unrelated\n")
+    (tmp_path / "peptides.csv").write_text(
+        "modified_peptide,protein_group\nPEPTIDEK,P1\n", encoding="utf-8"
+    )
+    (tmp_path / "notes.txt").write_text("unrelated\n", encoding="utf-8")
 
     inputs = PreparationInputs.identify(Folder(tmp_path), "wombat")
 
@@ -624,7 +626,7 @@ def test_a_forbidden_column_survives_a_preparations_column_selection(tmp_path: P
     inputs.mkdir()
     for role, frame in maxquant_tables().items():
         frame.write_csv(inputs / MAXQUANT_FILES[role], separator="\t")
-    payload = json.loads((RULES / "maxquant_wide/rules.json").read_text())
+    payload = json.loads((RULES / "maxquant_wide/rules.json").read_text(encoding="utf-8"))
     ion = next(
         table["levels"]["peptidoform_ion"]
         for table in payload["tables"]

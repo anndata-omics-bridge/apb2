@@ -75,7 +75,7 @@ def test_fragpipe_without_diann_quantification_has_no_embedded_quantifier() -> N
 
 
 def test_fragpipe_reads_diann_version_from_legacy_executable_path() -> None:
-    workflow = (PROTEOBENCH_PARAMS / "fragpipe.workflow").read_text()
+    workflow = (PROTEOBENCH_PARAMS / "fragpipe.workflow").read_text(encoding="utf-8")
     workflow = workflow.replace("# DIA-NN version 1.8.2 beta 8\n", "").replace(
         "fragpipe-config.bin-diann=C\\:\\FragPipe\\FragPipe-23.0\\tools\\diann\\1.8.2_beta_8\\windows\\DiaNN.exe",
         "fragpipe-config.bin-diann=C\\:\\tools\\diann\\1.8.2_beta_8\\win\\DiaNN.exe",

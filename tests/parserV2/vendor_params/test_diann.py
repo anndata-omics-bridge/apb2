@@ -152,7 +152,7 @@ def test_diann_detects_dda_fixture() -> None:
 
 def test_diann_detects_dda_command_line_without_log_marker(tmp_path: Path) -> None:
     params_file = tmp_path / "diann.log"
-    params_file.write_text("diann --unimod4 --dda\n")
+    params_file.write_text("diann --unimod4 --dda\n", encoding="utf-8")
 
     assert extract_params(params_file).acquisition_method == "DDA"
 
@@ -171,7 +171,7 @@ def test_diann_detects_exact_dda_log_marker_without_flag(tmp_path: Path) -> None
 
 def test_extract_params_accepts_unversioned_version_invariant_unimod4(tmp_path: Path) -> None:
     params_file = tmp_path / "diann.log"
-    params_file.write_text("diann --unimod4\n")
+    params_file.write_text("diann --unimod4\n", encoding="utf-8")
 
     params = extract_params(params_file)
 
@@ -191,7 +191,7 @@ def test_extract_params_rejects_invalid_version_instead_of_guessing(tmp_path: Pa
 
 def test_unversioned_version_sensitive_unimod_is_rejected(tmp_path: Path) -> None:
     params_file = tmp_path / "diann.log"
-    params_file.write_text("diann --unimod35\n")
+    params_file.write_text("diann --unimod35\n", encoding="utf-8")
 
     with pytest.raises(ParamsError, match="version is required"):
         extract_params(params_file)

@@ -41,7 +41,9 @@ MAXQUANT_FILES = {
 def _record(key: str) -> dict[str, object]:
     folder = committed_dir(key)
     assert folder is not None
-    return cast("dict[str, object]", json.loads((folder / "expected.json").read_text()))
+    return cast(
+        "dict[str, object]", json.loads((folder / "expected.json").read_text(encoding="utf-8"))
+    )
 
 
 def _rule_config(key: str) -> Path:
@@ -59,7 +61,7 @@ _GZIPPED_SAMPLES = tuple(
 
 def test_the_gz_suffix_alone_chooses_how_a_file_is_read(tmp_path: Path) -> None:
     plain = tmp_path / "report.tsv"
-    plain.write_text("Sample\tFeature\n", encoding="utf-8")
+    plain.write_bytes(b"Sample\tFeature\n")
     packed = tmp_path / "report.tsv.gz"
     packed.write_bytes(gzip.compress(plain.read_bytes()))
 

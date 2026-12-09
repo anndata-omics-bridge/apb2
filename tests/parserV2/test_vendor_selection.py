@@ -230,7 +230,7 @@ def test_ambiguous_vendors_remain_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hint: str | None
 ) -> None:
     pair = next(pair for pair in document_pairs() if pair.key == "diann/v1_8")
-    raw = json.loads(pair.parser_v2_path.read_text())
+    raw = json.loads(pair.parser_v2_path.read_text(encoding="utf-8"))
     raw["software_name"] = "FragPipe"
     raw["software_version_pattern"] = ".*"
     duplicate = tmp_path / "rules.json"
@@ -244,7 +244,7 @@ def test_ambiguous_vendors_remain_errors(
 
 def test_unrecognized_input_has_an_actionable_error(tmp_path: Path) -> None:
     source = tmp_path / "unknown.tsv"
-    source.write_text("unrecognized\tcolumns\n1\t2\n")
+    source.write_text("unrecognized\tcolumns\n1\t2\n", encoding="utf-8")
     with pytest.raises(RuleUnavailableError, match=r"could not recognize.*--software"):
         ParseRuleCompiler.detect(source, PARAMS / "fragpipe.workflow")
 
@@ -269,7 +269,7 @@ def test_hint_does_not_bypass_level_checks() -> None:
 def test_hint_preserves_malformed_named_table_diagnostics(tmp_path: Path) -> None:
     _source, parameters = inputs("maxquant")
     source = tmp_path / "evidence.txt"
-    source.write_text("wrong\tcolumns\n1\t2\n")
+    source.write_text("wrong\tcolumns\n1\t2\n", encoding="utf-8")
     with pytest.raises(ConversionError, match=r"evidence\.txt lacks the columns for evidence"):
         ParseRuleCompiler.detect(
             source, parameters, software="maxquant", requested_levels=("peptidoform_ion",)
