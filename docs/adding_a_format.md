@@ -247,7 +247,7 @@ apb-catalog's CSV tables under `src/apb_catalog/data/` list the software version
 
 - New version pattern: give it a short label in `VERSION_LABELS` in apb-catalog's `scripts/versions.py`
 - `make versions`: rewrites `versions.csv` from APB2's packaged rules
-- New vendor: name APB2's columns for it in `apb_alpha` (`catalog.csv`) only where an application reads them; other sets need no rows
+- New vendor: name APB2's columns for it in `apb_alpha` (`fields.csv`) only where an application reads them; other sets need no rows
 - `make docs-tables`: regenerates the Sets page
 - Details: [Maintaining](https://anndata-omics-bridge.github.io/apb-catalog/maintaining/)
 
