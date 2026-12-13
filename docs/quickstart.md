@@ -4,10 +4,10 @@ This tutorial converts a public MaxQuant result into MuData and AnnData, first w
 
 ## 1. Install apb2
 
-Install the development version from GitHub in a Python 3.13 or later virtual environment. This includes the command-line tool and the Python package with AnnData and MuData. The current PyPI release, 0.1.4, requires you to create the output directory yourself.
+Install [apb2 0.1.5 from PyPI](https://pypi.org/project/apb2/0.1.5/) in a Python 3.13 or later virtual environment. This installs the command-line tool and the Python package with AnnData and MuData.
 
 ```bash
-pip install "apb2 @ https://github.com/anndata-omics-bridge/apb2/archive/refs/heads/main.zip"
+pip install apb2==0.1.5
 apb2 --version
 ```
 

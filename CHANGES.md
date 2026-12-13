@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.5 (unreleased)
+## 2026-12-13, release 0.1.5
 
 When upgrading from 0.1.4, check protein assignments, modification identifiers and how you handle invalid search settings. Reconvert source tables before comparing identifiers or protein lists across releases.
 
