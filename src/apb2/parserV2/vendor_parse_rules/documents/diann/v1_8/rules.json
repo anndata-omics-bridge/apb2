@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "7",
+  "file_version": "8",
   "software_name": "DIA-NN",
   "software_version_pattern": "^1\\.[89](\\.|$)",
   "hierarchy": "lfq",
@@ -57,29 +57,52 @@
                 "name": "Precursor_Normalised",
                 "source": "Precursor.Normalised",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor.Quantity after cross-run normalization. Cross-run normalization is RT-dependent by default, global with --global-norm and disabled by --no-norm",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "Ms1_Normalised",
                 "source": "Ms1.Normalised",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Ms1.Area after cross-run normalization, the primary DDA measurement. Cross-run normalization is RT-dependent by default, global with --global-norm and disabled by --no-norm",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "Precursor_Quantity",
                 "source": "Precursor.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor quantity before cross-run normalization",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "Ms1_Area",
                 "source": "Ms1.Area",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MS1 peak area before normalization, separate from the fragment-based precursor quantity",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
-              {"name": "Q_Value", "source": "Q.Value"},
-              {"name": "PEP", "source": "PEP"},
-              {"name": "RT", "source": "RT"},
+              {
+                "name": "Q_Value",
+                "source": "Q.Value",
+                "note": "Run-specific precursor q-value. It varied across runs for every multi-run precursor in fixtures 300beac4 (17,536) and 1cd54fe0 (96,860)",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
+              {
+                "name": "PEP",
+                "source": "PEP",
+                "note": "Run-specific precursor posterior error probability. It varied across runs for 17,536 of 17,536 precursors in 300beac4 and 96,851 of 96,860 in 1cd54fe0",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
+              {
+                "name": "RT",
+                "source": "RT",
+                "note": "Observed precursor RT in minutes, distinct from library iRT and Predicted.RT",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {"name": "Averagine", "source": "Averagine"},
               {"name": "CScore", "source": "CScore"},
               {"name": "Channel_Q_Value", "source": "Channel.Q.Value"},
@@ -87,7 +110,12 @@
               {"name": "Decoy_Evidence", "source": "Decoy.Evidence"},
               {"name": "Empirical_Quality", "source": "Empirical.Quality"},
               {"name": "Evidence", "source": "Evidence"},
-              {"name": "FWHM", "source": "FWHM"},
+              {
+                "name": "FWHM",
+                "source": "FWHM",
+                "note": "Estimated width at half maximum in minutes, about 0.06 for RT near 16 in the 2.3 Astral submission",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {"name": "IM", "source": "IM"},
               {"name": "MS2_Scan", "source": "MS2.Scan"},
               {"name": "Mass_Evidence", "source": "Mass.Evidence"},
@@ -111,17 +139,37 @@
                 "source": "Predicted.IM",
                 "note": "A layer: calibrated per run, so it differs across runs on timsTOF"
               },
-              {"name": "Predicted_RT", "source": "Predicted.RT"},
+              {
+                "name": "Predicted_RT",
+                "source": "Predicted.RT",
+                "note": "Run-specific RT predicted from library iRT, in minutes",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {
                 "name": "Predicted_iIM",
                 "source": "Predicted.iIM",
                 "note": "A layer: differs across runs on timsTOF, like Predicted_IM"
               },
-              {"name": "Predicted_iRT", "source": "Predicted.iRT"},
+              {
+                "name": "Predicted_iRT",
+                "source": "Predicted.iRT",
+                "note": "Observed retention time mapped to the library's iRT scale",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {"name": "Protein_Q_Value", "source": "Protein.Q.Value"},
               {"name": "Quantity_Quality", "source": "Quantity.Quality"},
-              {"name": "RT_Start", "source": "RT.Start"},
-              {"name": "RT_Stop", "source": "RT.Stop"},
+              {
+                "name": "RT_Start",
+                "source": "RT.Start",
+                "note": "Precursor elution peak start in minutes",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
+              {
+                "name": "RT_Stop",
+                "source": "RT.Stop",
+                "note": "Precursor elution peak end in minutes",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {"name": "Spectrum_Similarity", "source": "Spectrum.Similarity"},
               {"name": "Translated_Q_Value", "source": "Translated.Q.Value"},
               {"name": "Translated_Quality", "source": "Translated.Quality"}
@@ -150,14 +198,27 @@
                 "name": "Protein_Ids",
                 "source": "Protein.Ids",
                 "required": true,
-                "roles": ["fasta_accessions"]
+                "roles": ["fasta_accessions"],
+                "note": "All proteins matched by the precursor sequence"
               },
               {"name": "Protein_Names", "source": "Protein.Names", "required": true},
               {"name": "Genes", "source": "Genes", "required": true, "roles": ["gene_assignment"]},
               {"name": "Proteotypic", "source": "Proteotypic", "type": "boolean"},
               {"name": "Channel", "source": "Channel"},
-              {"name": "Lib_Q_Value", "source": "Lib.Q.Value", "type": "number"},
-              {"name": "Global_Q_Value", "source": "Global.Q.Value", "type": "number"},
+              {
+                "name": "Lib_Q_Value",
+                "source": "Lib.Q.Value",
+                "type": "number",
+                "note": "One q-value per precursor in the spectral library",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
+              {
+                "name": "Global_Q_Value",
+                "source": "Global.Q.Value",
+                "type": "number",
+                "note": "Experiment-wide precursor q-value. Constant across runs for all multi-run precursors in 300beac4 (17,536) and 1cd54fe0 (96,860)",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {
                 "name": "Lib_PTM_Site_Confidence",
                 "source": "Lib.PTM.Site.Confidence",
@@ -179,7 +240,13 @@
               {"name": "Protein_Sites", "source": "Protein.Sites"},
               {"name": "Site_Occupancy_Probabilities", "source": "Site.Occupancy.Probabilities"},
               {"name": "iIM", "source": "iIM", "type": "number"},
-              {"name": "iRT", "source": "iRT", "type": "number"},
+              {
+                "name": "iRT",
+                "source": "iRT",
+                "type": "number",
+                "note": "Spectral library reference time on the iRT scale, constant across runs",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {
                 "name": "ProForma_peptidoform",
                 "inputs": ["Modified_Sequence"],
@@ -210,7 +277,9 @@
                 "name": "Fragment_Quant_Raw",
                 "source": "Fragment.Quant.Raw",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Raw fragment quantities at the elution apex, written with --export-quant",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {"name": "Fragment_Correlations", "source": "Fragment.Correlations"}
             ]
@@ -275,21 +344,32 @@
                 "name": "PG_MaxLFQ",
                 "source": "PG.MaxLFQ",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MaxLFQ from normalized precursors. QuantUMS changes precursor quantification from 1.9 onward while the group method remains MaxLFQ. Cross-run normalization is RT-dependent by default, global with --global-norm and disabled by --no-norm",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "PG_Normalised",
                 "source": "PG.Normalised",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "PG.Quantity after cross-run normalization. Cross-run normalization is RT-dependent by default, global with --global-norm and disabled by --no-norm. Top N aggregation from the most intense precursors (default N = 1) inferred from PG.TopN, undocumented for 1.x",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "PG_Quantity",
                 "source": "PG.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Protein-group quantity before normalization. Top N aggregation from the most intense precursors (default N = 1) inferred from PG.TopN, undocumented for 1.x",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
-              {"name": "PG_Q_Value", "source": "PG.Q.Value"},
+              {
+                "name": "PG_Q_Value",
+                "source": "PG.Q.Value",
+                "note": "Run-specific protein-group q-value. It varied across runs for all multi-run groups in 300beac4 (3,631) and 1cd54fe0 (8,584)",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
+              },
               {"name": "PG_MaxLFQ_Quality", "source": "PG.MaxLFQ.Quality"},
               {"name": "PG_PEP", "source": "PG.PEP"}
             ]
@@ -302,7 +382,8 @@
                 "name": "Protein_Group",
                 "source": "Protein.Group",
                 "required": true,
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["protein_assignment", "fasta_accessions"],
+                "note": "Semicolon-separated accessions of the assigned protein group"
               },
               {"name": "Protein_Names", "source": "Protein.Names", "required": true},
               {"name": "Genes", "source": "Genes", "required": true, "roles": ["gene_assignment"]},
@@ -312,14 +393,16 @@
                 "source": "Lib.PG.Q.Value",
                 "type": "number",
                 "per_feature": "min",
-                "note": "The smallest per group, as for Global_PG_Q_Value"
+                "note": "The smallest per group, as for Global_PG_Q_Value. Spectral-library q-value, constant within each group in 300beac4 (3,631 groups) and 1cd54fe0 (8,584 groups)",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               },
               {
                 "name": "Global_PG_Q_Value",
                 "source": "Global.PG.Q.Value",
                 "type": "number",
                 "per_feature": "min",
-                "note": "DIA-NN writes 1.0 into the rows of precursors without a global q-value, so a group takes its smallest"
+                "note": "DIA-NN writes 1.0 into the rows of precursors without a global q-value, so a group takes its smallest. Experiment-wide protein-group q-value. In 4cc229a7 (2.3.0), 563 of 3,258 groups carried two values",
+                "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
               }
             ]
           }

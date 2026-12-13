@@ -64,6 +64,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "how": {
           "const": "coalesce",
           "title": "How",
@@ -288,6 +299,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "how": {
           "const": "contaminant",
           "title": "How",
@@ -387,6 +409,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "how": {
           "const": "decoy",
           "title": "How",
@@ -454,6 +487,16 @@
       "title": "EmbeddedSiteListSyntax",
       "type": "object"
     },
+    "EvidenceUrls": {
+      "description": "Sources documenting the vendor column or layer. Parsing ignores them.",
+      "items": {
+        "pattern": "^https?://[^\\s/?#]+(?:[/?#]\\S*)?$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
     "ExactSampleMatching": {
       "additionalProperties": false,
       "description": "Exact matching after an explicitly declared key normalization.",
@@ -516,6 +559,17 @@
         },
         "note": {
           "$ref": "#/$defs/Note",
+          "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null
         }
       },
@@ -619,6 +673,17 @@
         },
         "note": {
           "$ref": "#/$defs/Note",
+          "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null
         },
         "how": {
@@ -971,6 +1036,17 @@
         "note": {
           "$ref": "#/$defs/Note",
           "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1070,6 +1146,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "how": {
           "const": "proforma_fragment",
           "title": "How",
@@ -1125,6 +1212,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "how": {
           "const": "proforma_ion",
           "title": "How",
@@ -1178,6 +1276,17 @@
         },
         "note": {
           "$ref": "#/$defs/Note",
+          "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null
         },
         "how": {
@@ -1510,6 +1619,17 @@
         "note": {
           "$ref": "#/$defs/Note",
           "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -1568,6 +1688,17 @@
           "$ref": "#/$defs/Note",
           "default": null
         },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "per_feature": {
           "$ref": "#/$defs/PerFeature"
         },
@@ -1614,6 +1745,17 @@
         },
         "note": {
           "$ref": "#/$defs/Note",
+          "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null
         },
         "how": {
@@ -1747,6 +1889,17 @@
         },
         "note": {
           "$ref": "#/$defs/Note",
+          "default": null
+        },
+        "evidence_urls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceUrls"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "default": null
         },
         "how": {

@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "4",
+  "file_version": "5",
   "software_name": "MetaMorpheus",
   "software_version_pattern": "^1\\.",
   "hierarchy": "lfq",
@@ -27,12 +27,39 @@
                 "name": "Peak_intensity",
                 "source": "Peak intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "FlashLFQ scales isotope envelopes by a file-specific factor and recomputes peak intensity when Normalize is enabled (off by default)",
+                "evidence_urls": [
+                  "https://github.com/smith-chem-wisc/mzLib/blob/4a183123ab41ed341361099d1ad93a281ea678fb/mzLib/FlashLFQ/FlashLfqEngine.cs#L394-L396"
+                ]
               },
-              {"name": "MS2_Retention_Time", "source": "MS2 Retention Time"},
-              {"name": "Peak_RT_Start", "source": "Peak RT Start", "missing_tokens": ["-"]},
-              {"name": "Peak_RT_Apex", "source": "Peak RT Apex", "missing_tokens": ["-"]},
-              {"name": "Peak_RT_End", "source": "Peak RT End", "missing_tokens": ["-"]}
+              {
+                "name": "MS2_Retention_Time",
+                "source": "MS2 Retention Time",
+                "note": "Identifying MS/MS scan time in minutes, spanning 35–131 in the sample",
+                "evidence_urls": ["https://github.com/smith-chem-wisc/FlashLFQ"]
+              },
+              {
+                "name": "Peak_RT_Start",
+                "source": "Peak RT Start",
+                "missing_tokens": ["-"],
+                "note": "MS1 peak start in minutes, with a dash for an absent peak",
+                "evidence_urls": ["https://github.com/smith-chem-wisc/FlashLFQ"]
+              },
+              {
+                "name": "Peak_RT_Apex",
+                "source": "Peak RT Apex",
+                "missing_tokens": ["-"],
+                "note": "MS1 peak apex in minutes, with a dash for an absent peak",
+                "evidence_urls": ["https://github.com/smith-chem-wisc/FlashLFQ"]
+              },
+              {
+                "name": "Peak_RT_End",
+                "source": "Peak RT End",
+                "missing_tokens": ["-"],
+                "note": "MS1 peak end in minutes, with a dash for an absent peak",
+                "evidence_urls": ["https://github.com/smith-chem-wisc/FlashLFQ"]
+              }
             ]
           },
           "columns": {

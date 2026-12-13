@@ -77,6 +77,26 @@ def _facade(document: RuleDocument, version: str | None = None) -> ParseRuleFaca
 # ------------------------------------------------------------------------------ declaration
 
 
+@pytest.mark.parametrize(
+    "urls",
+    [[], ["file:///tmp/doc"], ["https://"], ["https://a b"], ["https://a", "https://a"]],
+)
+def test_invalid_column_evidence_is_refused(urls: list[str]) -> None:
+    with pytest.raises(ValueError, match="evidence_urls"):
+        _document([{**_OLD, "evidence_urls": urls}]).declared("peptidoform_ion")
+
+
+def test_versioned_columns_can_cite_different_sources() -> None:
+    entries = [
+        {**_OLD, "evidence_urls": ["https://example.org/v1"]},
+        {**_NEW, "evidence_urls": ["https://example.org/v2"]},
+    ]
+    rule = _document(entries).declared("peptidoform_ion").declaration
+    assert [entry.evidence_urls for entry in rule.columns.var if entry.name == "lead"] == [
+        item["evidence_urls"] for item in entries
+    ]
+
+
 def test_entries_of_one_name_each_with_a_version_are_one_column() -> None:
     rule = _document([_OLD, _NEW]).declared("peptidoform_ion").declaration
 
@@ -107,7 +127,7 @@ def test_entries_of_one_name_each_with_a_version_are_one_column() -> None:
         ),
         pytest.param(
             [_OLD, {**_NEW, "type": "number"}],
-            r"entries named 'lead' differ in more than source, version and note",
+            r"entries named 'lead' differ in more than source, version, note and evidence_urls",
             id="disagreeing-type",
         ),
         pytest.param(

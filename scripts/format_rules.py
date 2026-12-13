@@ -26,7 +26,7 @@ type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 
 _COMPUTED_FIRST = ("name", "source", "inputs", "how")
 """A computed entry's leading keys: what it is, what it reads, and the operation."""
-_COMPUTED_LAST = ("roles", "note")
+_COMPUTED_LAST = ("roles", "note", "evidence_urls")
 """A computed entry's trailing keys; the operation's own settings sit between."""
 
 

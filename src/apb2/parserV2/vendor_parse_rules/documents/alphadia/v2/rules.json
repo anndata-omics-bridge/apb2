@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "7",
   "software_name": "AlphaDIA",
   "software_version_pattern": "^2\\.",
   "hierarchy": "lfq",
@@ -43,25 +43,50 @@
                 "name": "precursor_intensity",
                 "source": "precursor.intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor directLFQ intensity normalized when search_output.normalize_directlfq is enabled (default)",
+                "evidence_urls": ["https://doi.org/10.1016/j.mcpro.2023.100581"]
               },
-              {"name": "precursor_qval", "source": "precursor.qval"},
+              {
+                "name": "precursor_qval",
+                "source": "precursor.qval",
+                "note": "perform_fdr runs per raw file. The precursor q-value varied across runs for 140,954 of 144,131 multi-run precursors in 26d8b797",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphadia/blob/main/alphadia/fdr/fdr.py"
+                ]
+              },
               {"name": "precursor_proba", "source": "precursor.proba"},
-              {"name": "precursor_rt_observed", "source": "precursor.rt.observed"},
+              {
+                "name": "precursor_rt_observed",
+                "source": "precursor.rt.observed",
+                "note": "Observed precursor RT in seconds",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
+              },
               {
                 "name": "precursor_rt_calibrated",
                 "source": "precursor.rt.calibrated",
-                "note": "Where AlphaDIA expects the precursor to elute in this run, not where it was observed"
+                "note": "Where AlphaDIA expects the precursor to elute in this run, not where it was observed. Library RT calibrated to the run's seconds axis. Observed RT can differ by tens of seconds",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
               },
               {
                 "name": "precursor_rt_library",
                 "source": "precursor.rt.library",
-                "note": "A layer: AlphaDIA writes the library RT with run-to-run differences of up to 0.03 s"
+                "note": "A layer: AlphaDIA writes the library RT with run-to-run differences of up to 0.03 s. Reference time on the library scale before calibration",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
               },
               {
                 "name": "precursor_rt_fwhm",
                 "source": "precursor.rt.fwhm",
-                "note": "Counted in DIA cycles, not time"
+                "note": "Counted in DIA cycles, not time. Constant at 3 in the 2.1 submission, like cycle_fwhm in 1.12",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
               },
               {"name": "precursor_mz_observed", "source": "precursor.mz.observed"},
               {"name": "precursor_mobility_observed", "source": "precursor.mobility.observed"}
@@ -116,7 +141,9 @@
                 "name": "pg_intensity",
                 "source": "pg.intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Protein-group directLFQ intensity normalized when search_output.normalize_directlfq is enabled (default)",
+                "evidence_urls": ["https://doi.org/10.1016/j.mcpro.2023.100581"]
               }
             ]
           },
@@ -125,9 +152,16 @@
               {
                 "name": "pg_name",
                 "source": "pg.name",
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["protein_assignment", "fasta_accessions"],
+                "note": "Semicolon-separated accessions of the protein group"
               },
-              {"name": "pg_qval", "source": "pg.qval", "type": "number", "required": false},
+              {
+                "name": "pg_qval",
+                "source": "pg.qval",
+                "type": "number",
+                "required": false,
+                "note": "Experiment-wide protein-group q-value, constant across runs for all 10,657 multi-run groups in 26d8b797"
+              },
               {"name": "apb_Decoy", "how": "unmarked"}
             ]
           }

@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "7",
+  "file_version": "8",
   "software_name": "WOMBAT-P",
   "software_version_pattern": "^0\\.9\\.11$",
   "hierarchy": "lfq",
@@ -25,7 +25,8 @@
               "source": "abundance_{sample}",
               "roles": ["abundance"],
               "missing_values": ["<=0"],
-              "missing_tokens": ["NA"]
+              "missing_tokens": ["NA"],
+              "note": "Per-sample abundance under the run's normalization_method, such as median"
             }
           ]
         },

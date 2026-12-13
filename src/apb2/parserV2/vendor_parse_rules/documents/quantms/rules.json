@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "4",
+  "file_version": "5",
   "software_name": "quantms",
   "software_version_pattern": "^v?1\\..*",
   "hierarchy": "lfq",
@@ -27,7 +27,11 @@
                 "name": "Intensity",
                 "source": "Intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "ProteomicsLFQ feature intensity before any subsequent MSstats normalization",
+                "evidence_urls": [
+                  "https://github.com/OpenMS/OpenMS/blob/556a1f61cb4df02497897e2697973eeed9cd4a19/src/topp/ProteomicsLFQ.cpp#L214-L216"
+                ]
               }
             ]
           },
@@ -44,7 +48,8 @@
               {
                 "name": "ProteinName",
                 "source": "ProteinName",
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["protein_assignment", "fasta_accessions"],
+                "note": "Interpreted as the protein group assigned by quantms inference from the pipeline design. Documentation has yet to confirm this"
               },
               {
                 "name": "ProForma_peptidoform",

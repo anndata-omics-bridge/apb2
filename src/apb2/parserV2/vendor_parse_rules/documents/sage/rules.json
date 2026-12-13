@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "Sage",
   "software_version_pattern": "^0\\.",
   "hierarchy": "lfq",
@@ -21,15 +21,31 @@
               "name": "Intensity",
               "source": "^(?P<sample>.+)\\.(?:mzML|mzml|mzML\\.gz|mzml\\.gz|mgf|raw|d)$",
               "roles": ["abundance"],
-              "missing_values": ["<=0"]
+              "missing_values": ["<=0"],
+              "note": "Unnormalized MS1 LFQ intensity per charge at ion level or summed over charges at peptidoform level (Sage default)",
+              "evidence_urls": [
+                "https://github.com/lazear/sage/blob/4a051b214bddc63ad43433b6a996df666d240da1/crates/sage/src/lfq.rs#L56-L67",
+                "https://github.com/lazear/sage/blob/4a051b214bddc63ad43433b6a996df666d240da1/crates/sage/src/lfq.rs#L552-L554"
+              ]
             }
           ]
         },
         "columns": {
           "var": [
             {"name": "peptide", "source": "peptide"},
-            {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
-            {"name": "q_value", "source": "q_value", "type": "number"},
+            {
+              "name": "proteins",
+              "source": "proteins",
+              "roles": ["fasta_accessions"],
+              "note": "Sequence matches without protein group inference"
+            },
+            {
+              "name": "q_value",
+              "source": "q_value",
+              "type": "number",
+              "note": "MS1 integration q-value. Targets compete with RT-shifted decoy peaks at +11.06 Da. Scores pooled over files select one peak window",
+              "evidence_urls": ["https://sage-docs.vercel.app/docs/results/lfq"]
+            },
             {"name": "score", "source": "score", "type": "number"},
             {"name": "spectral_angle", "source": "spectral_angle", "type": "number"},
             {

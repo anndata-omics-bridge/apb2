@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "ProlineStudio",
   "software_version_pattern": "^2\\..*",
   "hierarchy": "lfq",
@@ -31,12 +31,21 @@
                 "name": "abundance",
                 "source": "abundance_{sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Processed ion abundance, normalized according to the run's quantitation settings"
               },
               {"name": "best_score", "source": "best_score_{sample}"},
               {"name": "psm_count", "source": "psm_count_{sample}", "type": "integer"},
-              {"name": "elution_time", "source": "elution_time_{sample}"},
-              {"name": "corrected_time", "source": "corrected_time_{sample}"}
+              {
+                "name": "elution_time",
+                "source": "elution_time_{sample}",
+                "note": "Per-run peptide ion elution time, consistent with minutes (17–135 in the DDA submission, matching MaxQuant for the same files)"
+              },
+              {
+                "name": "corrected_time",
+                "source": "corrected_time_{sample}",
+                "note": "Elution time after map alignment. Runs agree within seconds where elution_time differs by minutes"
+              }
             ]
           },
           "rank_rows": {"by": "protein_set_score", "best": "highest"},
@@ -59,7 +68,8 @@
                 "name": "samesets_accessions",
                 "source": "samesets_accessions",
                 "roles": ["protein_assignment"],
-                "per_feature": "best_row"
+                "per_feature": "best_row",
+                "note": "Accessions identifying the ion's best-scoring protein set"
               },
               {
                 "name": "subsets_accessions",
@@ -88,13 +98,15 @@
                 "name": "master_quant_peptide_ion_elution_time",
                 "source": "master_quant_peptide_ion_elution_time",
                 "type": "number",
-                "required": false
+                "required": false,
+                "note": "One value per ion within seconds of the median per-run corrected_time"
               },
               {
                 "name": "master_elution_time",
                 "source": "master_elution_time",
                 "type": "number",
-                "required": false
+                "required": false,
+                "note": "Within 0.3 min of the earliest elution_time and up to minutes from master_quant_peptide_ion_elution_time. Interpreted as measured RT, undocumented by Proline"
               },
               {
                 "name": "Proteins",

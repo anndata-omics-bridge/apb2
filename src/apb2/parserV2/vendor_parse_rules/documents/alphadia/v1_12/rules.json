@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "7",
   "software_name": "AlphaDIA",
   "software_version_pattern": "^1\\.12(?:\\.|-|$)",
   "hierarchy": "lfq",
@@ -27,22 +27,51 @@
                 "name": "intensity",
                 "source": "intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor directLFQ matrix normalized when search_output.normalize_lfq is enabled (default)",
+                "evidence_urls": ["https://doi.org/10.1016/j.mcpro.2023.100581"]
               },
-              {"name": "qval", "source": "qval"},
+              {
+                "name": "qval",
+                "source": "qval",
+                "note": "perform_fdr runs per raw file. The precursor q-value varied across runs for 92,849 of 92,884 multi-run precursors in 1bd69ca0",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphadia/blob/main/alphadia/fdr/fdr.py"
+                ]
+              },
               {"name": "proba", "source": "proba"},
-              {"name": "rt_observed", "source": "rt_observed"},
+              {
+                "name": "rt_observed",
+                "source": "rt_observed",
+                "note": "Observed precursor RT in seconds after multiplying AlphaRaw minutes by 60",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
+              },
               {
                 "name": "rt_calibrated",
                 "source": "rt_calibrated",
-                "note": "Where AlphaDIA expects the precursor to elute in this run, not where it was observed"
+                "note": "Where AlphaDIA expects the precursor to elute in this run, not where it was observed. Library RT calibrated to the run's seconds axis. Observed RT can differ by tens of seconds",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
               },
               {
                 "name": "rt_library",
                 "source": "rt_library",
-                "note": "A layer: AlphaDIA writes the library RT with run-to-run differences of up to 0.03 s"
+                "note": "A layer: AlphaDIA writes the library RT with run-to-run differences of up to 0.03 s. Reference time on the library scale before calibration",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
               },
-              {"name": "cycle_fwhm", "source": "cycle_fwhm"},
+              {
+                "name": "cycle_fwhm",
+                "source": "cycle_fwhm",
+                "note": "Width at half maximum in DIA cycles. Duration depends on cycle time",
+                "evidence_urls": [
+                  "https://alphadia.readthedocs.io/en/latest/methods/output-format.html"
+                ]
+              },
               {"name": "mz_observed", "source": "mz_observed"},
               {"name": "mobility_observed", "source": "mobility_observed"}
             ]

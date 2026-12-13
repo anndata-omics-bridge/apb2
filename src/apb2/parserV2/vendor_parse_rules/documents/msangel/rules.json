@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "7",
+  "file_version": "8",
   "software_name": "MSAngel",
   "software_version_pattern": "^2\\..*",
   "hierarchy": "lfq",
@@ -49,19 +49,29 @@
                 "name": "abundance",
                 "source": "abundance_{sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Processed ion abundance, normalized according to the run's quantitation settings"
               },
               {
                 "name": "raw_abundance",
                 "source": "raw_abundance_{sample}",
                 "required": true,
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Extracted ion chromatogram before post-processing"
               },
               {"name": "best_score", "source": "best_score_{sample}"},
               {"name": "psm_count", "source": "psm_count_{sample}", "type": "integer"},
-              {"name": "elution_time", "source": "elution_time_{sample}"},
-              {"name": "corrected_time", "source": "corrected_time_{sample}"}
+              {
+                "name": "elution_time",
+                "source": "elution_time_{sample}",
+                "note": "Per-run peptide ion elution time, consistent with minutes (17–135 in the DDA submission, matching MaxQuant for the same files)"
+              },
+              {
+                "name": "corrected_time",
+                "source": "corrected_time_{sample}",
+                "note": "Elution time after map alignment. Runs agree within seconds where elution_time differs by minutes"
+              }
             ]
           },
           "rank_rows": {"by": "protein_set_score", "best": "highest"},
@@ -84,19 +94,22 @@
                 "name": "master_quant_peptide_ion_elution_time",
                 "source": "master_quant_peptide_ion_elution_time",
                 "type": "number",
-                "required": false
+                "required": false,
+                "note": "One value per ion within seconds of the median per-run corrected_time"
               },
               {
                 "name": "master_elution_time",
                 "source": "master_elution_time",
                 "type": "number",
-                "required": false
+                "required": false,
+                "note": "Within 0.3 min of the earliest elution_time and up to minutes from master_quant_peptide_ion_elution_time. Interpreted as measured RT, undocumented by Proline"
               },
               {
                 "name": "samesets_accessions",
                 "source": "samesets_accessions",
                 "roles": ["protein_assignment"],
-                "per_feature": "best_row"
+                "per_feature": "best_row",
+                "note": "Accessions identifying the ion's best-scoring protein set"
               },
               {
                 "name": "subsets_accessions",
@@ -155,13 +168,15 @@
                 "name": "abundance",
                 "source": "abundance_{sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Processed protein-set abundance. Run settings control normalization and whether peptides are summed or fitted. The workbook omits the aggregation method"
               },
               {
                 "name": "raw_abundance",
                 "source": "raw_abundance_{sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Raw protein-set abundance. The workbook omits whether the run sums or fits peptide abundances"
               },
               {"name": "psm_count", "source": "psm_count_{sample}", "type": "integer"},
               {"name": "peptides_count", "source": "peptides_count_{sample}", "type": "integer"}
@@ -172,7 +187,8 @@
               {
                 "name": "samesets_accessions",
                 "source": "samesets_accessions",
-                "roles": ["protein_assignment"]
+                "roles": ["protein_assignment"],
+                "note": "Accessions identifying an inferred protein set, also used for the ion assignment"
               },
               {"name": "subsets_accessions", "source": "subsets_accessions", "required": false},
               {
@@ -184,8 +200,18 @@
               },
               {"name": "protein_set_id", "source": "protein_set_id", "type": "integer"},
               {"name": "accession", "source": "accession"},
-              {"name": "gene_name", "source": "gene_name", "required": false},
-              {"name": "description", "source": "description", "required": false},
+              {
+                "name": "gene_name",
+                "source": "gene_name",
+                "required": false,
+                "note": "Gene name of the protein set's representative protein"
+              },
+              {
+                "name": "description",
+                "source": "description",
+                "required": false,
+                "note": "Description of the protein set's representative protein"
+              },
               {"name": "protein_set_score", "source": "protein_set_score", "type": "number"}
             ]
           }

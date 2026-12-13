@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "PEAKS",
   "software_version_pattern": "^13(?:\\.|\\s|$)",
   "hierarchy": "lfq",
@@ -36,10 +36,16 @@
                 "name": "Normalized_Area",
                 "source": "{sample} Normalized Area",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Feature area after the run's Normalization Method, which can be TIC or No Normalization"
               },
               {"name": "m_z", "source": "{sample} m/z", "missing_tokens": ["-"]},
-              {"name": "RT_mean", "source": "{sample} RT mean", "missing_tokens": ["-"]},
+              {
+                "name": "RT_mean",
+                "source": "{sample} RT mean",
+                "missing_tokens": ["-"],
+                "note": "Mean RT within each sample, consistent with MaxQuant minutes for the same DDA files"
+              },
               {
                 "name": "AScore",
                 "source": "{sample} AScore",
@@ -56,7 +62,7 @@
                 "name": "RT_mean",
                 "source": "RT mean",
                 "required": false,
-                "note": "Across all samples; the layer of the same name holds each sample's value"
+                "note": "Across all samples; the layer of the same name holds each sample's value. Mean retention time in minutes"
               },
               {"name": "RT_range", "source": "RT range", "type": "string"},
               {"name": "Quality", "source": "Quality"},
@@ -68,7 +74,8 @@
                 "source": "Accession",
                 "type": "string",
                 "roles": ["fasta_accessions"],
-                "separator": ":"
+                "separator": ":",
+                "note": "All peptide matches, colon-separated in the export"
               },
               {"name": "apb_Decoy", "how": "unmarked"},
               {"name": "apb_Contaminant", "how": "unmarked"},

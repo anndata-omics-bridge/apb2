@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "FragPipe",
   "software_version_pattern": "^2[23]\\.",
   "hierarchy": "lfq",
@@ -26,13 +26,45 @@
                 "name": "Intensity",
                 "source": "{sample} Intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "IonQuant scales each run by the median log-ratio to a reference run in each m/z range when ionquant.normalization is enabled (default)",
+                "evidence_urls": [
+                  "https://github.com/Nesvilab/FragPipe/blob/ec40b5b51c34caec2379a8e4bda85cbdbb5840b3/docs/tutorial_fragpipe_outputs.md#L389"
+                ]
               },
               {"name": "Spectral_Count", "source": "{sample} Spectral Count", "type": "integer"},
-              {"name": "Apex_Retention_Time", "source": "{sample} Apex Retention Time"},
-              {"name": "Retention_Time_Start", "source": "{sample} Retention Time Start"},
-              {"name": "Retention_Time_End", "source": "{sample} Retention Time End"},
-              {"name": "Retention_Time_FWHM", "source": "{sample} Retention Time FWHM"},
+              {
+                "name": "Apex_Retention_Time",
+                "source": "{sample} Apex Retention Time",
+                "note": "Time of the precursor apex intensity. Usually seconds, depending on the instrument",
+                "evidence_urls": [
+                  "https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html"
+                ]
+              },
+              {
+                "name": "Retention_Time_Start",
+                "source": "{sample} Retention Time Start",
+                "note": "Start of precursor elution in the sample. Usually seconds, depending on the instrument",
+                "evidence_urls": [
+                  "https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html"
+                ]
+              },
+              {
+                "name": "Retention_Time_End",
+                "source": "{sample} Retention Time End",
+                "note": "End of precursor elution in the sample. Usually seconds, depending on the instrument",
+                "evidence_urls": [
+                  "https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html"
+                ]
+              },
+              {
+                "name": "Retention_Time_FWHM",
+                "source": "{sample} Retention Time FWHM",
+                "note": "Elution peak width at half maximum. Usually seconds, depending on the instrument",
+                "evidence_urls": [
+                  "https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html"
+                ]
+              },
               {
                 "name": "Match_Type",
                 "source": "{sample} Match Type",
@@ -53,7 +85,8 @@
                 "inputs": ["Protein", "Mapped_Proteins"],
                 "how": "join_nonempty",
                 "separator": ";",
-                "roles": ["fasta_accessions"]
+                "roles": ["fasta_accessions"],
+                "note": "The ion's protein and all mapped proteins, without an inferred group"
               },
               {"name": "Mapped_Proteins", "source": "Mapped Proteins"},
               {"name": "Protein_ID", "source": "Protein ID"},

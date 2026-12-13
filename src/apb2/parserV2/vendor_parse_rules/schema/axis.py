@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 
 from apb2.parserV2.vendor_parse_rules.schema.base import (
     AxisColumnType,
+    EvidenceUrls,
     ModelBase,
     Note,
     PerFeature,
@@ -42,6 +43,7 @@ class ComputedColumnBase(ModelBase):
     source: str | None = None
     roles: list[SemanticRole] = Field(default_factory=list)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
 
     @property
     def required(self) -> Literal[True]:
@@ -132,6 +134,7 @@ class _Marking(_Flag):
     prefix: str | None = Field(default=None, min_length=1)
     separator: str | None = Field(default=None, min_length=1)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
 
     @model_validator(mode="after")
     def _one_marking(self) -> _Marking:
@@ -169,6 +172,7 @@ class UnmarkedFlag(_Flag):
 
     inputs: list[str] = Field(default_factory=list, max_length=0)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
     how: Literal["unmarked"]
     name: Literal["apb_Decoy", "apb_Contaminant"]
 
@@ -229,6 +233,7 @@ class SourcedColumn(ModelBase):
     roles: list[SemanticRole] = Field(default_factory=list)
     separator: str | None = Field(default=None, min_length=1)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
 
     @model_validator(mode="after")
     def _separator_lists_proteins(self) -> SourcedColumn:

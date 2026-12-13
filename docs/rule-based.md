@@ -222,7 +222,8 @@ Write each choice where it applies. Put `hierarchy` and `parameter_file` at the 
 - `source`: physical vendor column
 - `required` and `type` inherit the table's defaults unless specified. Types are `string`, `integer`, `number` and `boolean`
 - `roles` states what the entry represents
-- `note` records a reason for the declaration or source interpretation. Parsing ignores it. Layers and computed entries also accept notes
+- `note` explains the source column's meaning, units or placement when these need clarification
+- `evidence_urls` lists distinct HTTP or HTTPS links to vendor documentation, source code or papers supporting the interpretation. Omit the list when there is no source. Both fields are optional on columns and layers and have no effect on parsing. References for a consumer's key belong in the catalog
 - `version` is a regex searched against the software version, like `software_version_pattern`. Omit it for a source used across all versions. Layers on long tables also accept it. [Columns that differ by version](#columns-that-differ-by-version)
 - `per_feature` applies to var columns and inherits the table's default unless specified. `first` keeps the first nonblank value and records `var_disagreements`. `min` and `max` select the numerical extreme, for example to avoid a placeholder repeated on some rows. `best_row` uses the row chosen by `rank_rows`. `every_row` lists the protein-list members of all the feature's rows, those `rank_rows` drops included, distinct, in file order and `;`-joined; it reads a string column that carries `fasta_accessions` or feeds a computed column that does, never `protein_assignment`, and may read a vendor column another entry resolves otherwise
 
@@ -237,7 +238,8 @@ Put experiment-wide feature values in `columns.var`, even when a long report rep
   "type": "number",
   "required": false,
   "per_feature": "min",
-  "note": "Experiment-wide; DIA-NN writes 1.0 in rows of precursors without one, so the smallest value is the group's"
+  "note": "The group takes its lowest value because rows without a global q-value carry 1.0",
+  "evidence_urls": ["https://github.com/vdemichev/DiaNN#main-output-reference"]
 }
 ```
 
@@ -262,7 +264,7 @@ A rule can cover several versions of a tool. Use `version` when a column appears
 {"name": "Leading_proteins", "source": "Leading proteins", "version": "^(1\\.5\\.([3-9]|\\d{2,})|1\\.6|2\\.)"}
 ```
 
-- Alternatives share the exact output name and may differ only in `source`, `version` and `note`
+- Alternatives share the exact output name and may differ only in `source`, `version`, `note` and `evidence_urls`
 - A tagged entry is never required. MaxQuant's tables default var columns to optional; in a table whose defaults say `"required": true`, write `"required": false` on each tagged entry. Keys and the primary, sample and ranking layers need a source in every supported version
 - MaxQuant reads its decoy flag the same way: a `Reverse` entry with source `Reverse` up to 2.7 and one with source `Decoy` from 2.8, which `apb_Decoy` reads as `Reverse`
 - APB2 selects the entry whose source appears in the header. Two matching alternatives for one name make the level incompatible

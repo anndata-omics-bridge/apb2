@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "7",
   "software_name": "MaxQuant",
   "software_version_pattern": "^(1\\.5|1\\.6|2\\.)",
   "hierarchy": "lfq",
@@ -33,7 +33,8 @@
                 "name": "Intensity",
                 "source": "Intensity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Summed extracted ion current of the feature's isotope clusters before normalization"
               },
               {
                 "name": "MS_MS_count",
@@ -47,19 +48,42 @@
                 "version": "^(1\\.5\\.([89]|\\d{2,})|1\\.6|2\\.)",
                 "type": "integer"
               },
-              {"name": "Retention_time", "source": "Retention time"},
-              {"name": "Retention_length", "source": "Retention length"},
-              {"name": "Calibrated_retention_time", "source": "Calibrated retention time"},
+              {
+                "name": "Retention_time",
+                "source": "Retention time",
+                "note": "Uncalibrated retention time in minutes",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
+              },
+              {
+                "name": "Retention_length",
+                "source": "Retention length",
+                "note": "Total elution peak width in minutes",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
+              },
+              {
+                "name": "Calibrated_retention_time",
+                "source": "Calibrated retention time",
+                "note": "Retention time in minutes after run alignment for matching between runs",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
+              },
               {
                 "name": "Calibrated_retention_time_start",
-                "source": "Calibrated retention time start"
+                "source": "Calibrated retention time start",
+                "note": "Elution peak start on the calibrated time scale in minutes",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
               },
               {
                 "name": "Calibrated_retention_time_finish",
-                "source": "Calibrated retention time finish"
+                "source": "Calibrated retention time finish",
+                "note": "Elution peak end on the calibrated time scale in minutes",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
               },
               {"name": "Score", "source": "Score"},
-              {"name": "PEP", "source": "PEP"},
+              {
+                "name": "PEP",
+                "source": "PEP",
+                "note": "Identification probability of error in the raw file. It varied across runs for 42,117 of 42,339 multi-run ions in 00e2f863"
+              },
               {
                 "name": "Type",
                 "source": "Type",
@@ -94,7 +118,8 @@
                 "source": "Proteins",
                 "inputs": ["Proteins", "Leading_proteins"],
                 "how": "coalesce",
-                "roles": ["fasta_accessions"]
+                "roles": ["fasta_accessions"],
+                "note": "Sequence matches before razor assignment"
               },
               {
                 "name": "Leading_proteins",
@@ -126,7 +151,8 @@
                 "name": "Protein_IDs",
                 "inputs": ["protein_Protein_IDs", "Proteins"],
                 "how": "coalesce",
-                "roles": ["protein_assignment"]
+                "roles": ["protein_assignment"],
+                "note": "Protein IDs of the group containing the leading razor protein, or evidence Proteins when only evidence is available"
               },
               {
                 "name": "ProForma_peptidoform",
@@ -190,7 +216,11 @@
             {"name": "Score", "source": "Score", "type": "number", "missing_tokens": ["NaN"]},
             {"name": "Reverse", "source": "Reverse", "version": "^(1\\.|2\\.[0-7](\\.|$))"},
             {"name": "Reverse", "source": "Decoy", "version": "^2\\.([89]|\\d{2,})(\\.|$)"},
-            {"name": "Potential_contaminant", "source": "Potential contaminant"},
+            {
+              "name": "Potential_contaminant",
+              "source": "Potential contaminant",
+              "note": "A plus sign marks common contaminants"
+            },
             {"name": "apb_Decoy", "inputs": ["Reverse"], "how": "decoy", "equals": "+"},
             {
               "name": "apb_Contaminant",
@@ -212,7 +242,8 @@
                 "name": "Intensity",
                 "source": "Intensity {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Sum of peptide intensities before normalization"
               },
               {
                 "name": "Identification_type",
@@ -230,26 +261,44 @@
                 "name": "Proteins",
                 "source": "Proteins",
                 "required": true,
-                "roles": ["fasta_accessions"]
+                "roles": ["fasta_accessions"],
+                "note": "Sequence matches before razor assignment"
               },
               {"name": "Protein_Groups", "source": "Protein Groups"},
               {"name": "Mass", "source": "Mass", "type": "number"},
               {"name": "Missed_cleavages", "source": "Missed cleavages", "type": "integer"},
               {"name": "Charges", "source": "Charges"},
-              {"name": "PEP", "source": "PEP", "type": "number"},
+              {
+                "name": "PEP",
+                "source": "PEP",
+                "type": "number",
+                "note": "One posterior error probability per feature across the experiment. How per-run values are combined has not been verified"
+              },
               {
                 "name": "Delta_score",
                 "source": "Delta score",
                 "type": "number",
                 "missing_tokens": ["NaN"]
               },
-              {"name": "Retention_time", "source": "Retention time", "type": "number"},
+              {
+                "name": "Retention_time",
+                "source": "Retention time",
+                "type": "number",
+                "note": "Retention time in minutes averaged over the feature's evidence entries",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
+              },
               {
                 "name": "Calibrated_retention_time",
                 "source": "Calibrated retention time",
-                "type": "number"
+                "type": "number",
+                "note": "Calibrated retention time in minutes averaged over the feature's evidence entries",
+                "evidence_urls": ["https://cox-labs.github.io/coxdocs/output_tables.html"]
               },
-              {"name": "Unique_Groups", "source": "Unique (Groups)"},
+              {
+                "name": "Unique_Groups",
+                "source": "Unique (Groups)",
+                "note": "Unique to one group, distinct from Unique (Proteins) which tests proteotypicity"
+              },
               {"name": "Unique_Proteins", "source": "Unique (Proteins)"},
               {
                 "name": "ProForma_peptidoform_unlocalized",
@@ -292,13 +341,16 @@
                 "name": "Intensity",
                 "source": "Intensity {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Sum of peptide intensities before normalization"
               },
               {
                 "name": "LFQ_intensity",
                 "source": "LFQ intensity {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MaxLFQ with delayed normalization unless skipped in the run settings. Present only when LFQ is enabled",
+                "evidence_urls": ["https://doi.org/10.1074/mcp.M113.031591"]
               },
               {
                 "name": "Identification_type",
@@ -315,7 +367,8 @@
                 "name": "Proteins",
                 "source": "Proteins",
                 "required": true,
-                "roles": ["fasta_accessions"]
+                "roles": ["fasta_accessions"],
+                "note": "Sequence matches before razor assignment"
               },
               {
                 "name": "Leading_razor_protein",
@@ -332,7 +385,8 @@
                 "name": "Protein_IDs",
                 "inputs": ["protein_Protein_IDs", "Leading_razor_protein"],
                 "how": "coalesce",
-                "roles": ["protein_assignment"]
+                "roles": ["protein_assignment"],
+                "note": "Protein IDs of the group assigned to the peptide, matching the protein-level key"
               },
               {"name": "Gene_names", "source": "Gene names"},
               {"name": "Protein_names", "source": "Protein names"},
@@ -340,10 +394,19 @@
               {"name": "Missed_cleavages", "source": "Missed cleavages", "type": "integer"},
               {"name": "Mass", "source": "Mass", "type": "number"},
               {"name": "Charges", "source": "Charges"},
-              {"name": "PEP", "source": "PEP", "type": "number"},
+              {
+                "name": "PEP",
+                "source": "PEP",
+                "type": "number",
+                "note": "One posterior error probability per peptide across the experiment. How per-run values are combined has not been verified"
+              },
               {"name": "Start_position", "source": "Start position", "type": "integer"},
               {"name": "End_position", "source": "End position", "type": "integer"},
-              {"name": "Unique_Groups", "source": "Unique (Groups)"},
+              {
+                "name": "Unique_Groups",
+                "source": "Unique (Groups)",
+                "note": "Unique to one group, distinct from Unique (Proteins) which tests proteotypicity"
+              },
               {"name": "Unique_Proteins", "source": "Unique (Proteins)"},
               {"name": "ProForma_peptide", "inputs": ["Sequence"], "how": "stripped_sequence"}
             ]
@@ -360,19 +423,24 @@
                 "name": "Intensity",
                 "source": "Intensity {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Sum of peptide intensities for the group before normalization"
               },
               {
                 "name": "LFQ_intensity",
                 "source": "LFQ intensity {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MaxLFQ with delayed normalization unless skipped in the run settings. Present only when LFQ is enabled",
+                "evidence_urls": ["https://doi.org/10.1074/mcp.M113.031591"]
               },
               {
                 "name": "iBAQ",
                 "source": "iBAQ {sample}",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Sum of unnormalized intensities divided by the number of theoretically observable peptides",
+                "evidence_urls": ["https://doi.org/10.1038/nature10098"]
               },
               {
                 "name": "Identification_type",
@@ -388,18 +456,29 @@
                 "name": "Protein_IDs",
                 "source": "Protein IDs",
                 "required": true,
-                "roles": ["protein_assignment", "fasta_accessions"]
+                "roles": ["protein_assignment", "fasta_accessions"],
+                "note": "Semicolon-separated accessions of the protein group"
               },
               {"name": "Majority_protein_IDs", "source": "Majority protein IDs"},
               {"name": "Fasta_headers", "source": "Fasta headers"},
               {"name": "Gene_names", "source": "Gene names"},
-              {"name": "Protein_names", "source": "Protein names"},
+              {
+                "name": "Protein_names",
+                "source": "Protein names",
+                "note": "UniProt names of the group's members"
+              },
               {"name": "Number_of_proteins", "source": "Number of proteins", "type": "integer"},
-              {"name": "Peptides", "source": "Peptides", "type": "integer"},
+              {
+                "name": "Peptides",
+                "source": "Peptides",
+                "type": "integer",
+                "note": "Distinct sequences across the experiment, including razor and shared peptides"
+              },
               {
                 "name": "Razor_unique_peptides",
                 "source": "Razor + unique peptides",
-                "type": "integer"
+                "type": "integer",
+                "note": "Default quantification uses razor and unique peptides. Check the run's LFQ settings"
               },
               {"name": "Unique_peptides", "source": "Unique peptides", "type": "integer"},
               {
@@ -408,7 +487,12 @@
                 "type": "number"
               },
               {"name": "Mol_weight_kDa", "source": "Mol. weight [kDa]", "type": "number"},
-              {"name": "Q_value", "source": "Q-value", "type": "number"},
+              {
+                "name": "Q_value",
+                "source": "Q-value",
+                "type": "number",
+                "note": "One experiment-wide q-value per group including reverse groups. MaxQuant_boxcar had 6,882 groups (105 reverse) spanning 0 to 1, 98% at most 0.01. All 43,807 values in maxquant_entrapment 2.8.1.0 were zero"
+              },
               {"name": "Only_identified_by_site", "source": "Only identified by site"}
             ]
           }

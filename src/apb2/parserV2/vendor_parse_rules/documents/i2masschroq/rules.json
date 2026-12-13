@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "i2MassChroQ",
   "software_version_pattern": "^1\\..*",
   "hierarchy": "lfq",
@@ -23,7 +23,16 @@
             "primary_layer": "area",
             "repeated_cells": {"mode": "error"},
             "layers": [
-              {"name": "area", "source": "area", "roles": ["abundance"], "missing_values": ["<=0"]}
+              {
+                "name": "area",
+                "source": "area",
+                "roles": ["abundance"],
+                "missing_values": ["<=0"],
+                "note": "Extracted ion chromatogram area per run before any later MCQR normalization",
+                "evidence_urls": [
+                  "https://forge.inrae.fr/pappso/masschroq/-/blob/daed412fd62e6b6276dbdb0873783cf6ca835e86/src/output/monitors/monitorodsoutput.cpp#L439"
+                ]
+              }
             ]
           },
           "columns": {
@@ -32,7 +41,12 @@
               {"name": "sequence", "source": "sequence"},
               {"name": "ProForma", "source": "ProForma"},
               {"name": "charge", "source": "charge", "type": "integer"},
-              {"name": "proteins", "source": "proteins", "roles": ["fasta_accessions"]},
+              {
+                "name": "proteins",
+                "source": "proteins",
+                "roles": ["fasta_accessions"],
+                "note": "All precursor matches without a protein group"
+              },
               {"name": "apb_Decoy", "how": "unmarked"},
               {"name": "apb_Contaminant", "how": "unmarked"},
               {

@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "Spectronaut",
   "software_version_pattern": "^15\\..*",
   "hierarchy": "lfq",
@@ -40,7 +40,8 @@
               "name": "PG_ProteinGroups",
               "source": "PG.ProteinGroups",
               "required": true,
-              "roles": ["protein_assignment", "fasta_accessions"]
+              "roles": ["protein_assignment", "fasta_accessions"],
+              "note": "Semicolon-separated accessions of the protein group"
             },
             {"name": "PG_Genes", "source": "PG.Genes"},
             {"name": "EG_IsDecoy", "source": "EG.IsDecoy", "type": "boolean"},
@@ -73,27 +74,77 @@
                 "name": "FG_Quantity",
                 "source": "FG.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor quantity at the selected MS level. The parameter file's Cross-Run Normalization setting determines normalization"
               },
-              {"name": "EG_Qvalue", "source": "EG.Qvalue", "required": true},
-              {"name": "EG_PEP", "source": "EG.PEP"},
+              {
+                "name": "EG_Qvalue",
+                "source": "EG.Qvalue",
+                "required": true,
+                "note": "Run-specific precursor q-value. Values varied across runs for all 120,858 multi-run precursors in 2eb6ecaa (19/20)"
+              },
+              {
+                "name": "EG_PEP",
+                "source": "EG.PEP",
+                "note": "Run-specific precursor posterior error probability. Values varied across runs for all 120,858 multi-run precursors in 2eb6ecaa (19/20) and across charge states for 56,329 of 56,446 multi-charge groups"
+              },
               {"name": "EG_Pvalue", "source": "EG.Pvalue"},
               {"name": "EG_Cscore", "source": "EG.Cscore"},
-              {"name": "EG_ApexRT", "source": "EG.ApexRT"},
-              {"name": "EG_StartRT", "source": "EG.StartRT"},
-              {"name": "EG_EndRT", "source": "EG.EndRT"},
-              {"name": "EG_FWHM", "source": "EG.FWHM"},
-              {"name": "EG_PeakWidth", "source": "EG.PeakWidth"},
-              {"name": "EG_StartiRT", "source": "EG.StartiRT"},
-              {"name": "EG_EndiRT", "source": "EG.EndiRT"},
-              {"name": "EG_FWHM_iRT", "source": "EG.FWHM (iRT)"},
+              {
+                "name": "EG_ApexRT",
+                "source": "EG.ApexRT",
+                "note": "Precursor peak apex in minutes. Values near 14 in a 15-minute Astral run reached 249 in a 240-minute run"
+              },
+              {
+                "name": "EG_StartRT",
+                "source": "EG.StartRT",
+                "note": "Elution peak start in minutes, earlier than EG.ApexRT in all but 0.01% of rows"
+              },
+              {
+                "name": "EG_EndRT",
+                "source": "EG.EndRT",
+                "note": "Elution peak end in minutes, after EG.ApexRT"
+              },
+              {
+                "name": "EG_FWHM",
+                "source": "EG.FWHM",
+                "note": "Peak width at half maximum in minutes. EG.FWHM (iRT) uses the iRT scale"
+              },
+              {
+                "name": "EG_PeakWidth",
+                "source": "EG.PeakWidth",
+                "note": "Full peak width in minutes, wider than EG.FWHM"
+              },
+              {
+                "name": "EG_StartiRT",
+                "source": "EG.StartiRT",
+                "note": "Peak start on the iRT scale. Start and end bracket EG.iRTEmpirical in only a quarter of a 240-minute report, so the relationship is uncertain"
+              },
+              {
+                "name": "EG_EndiRT",
+                "source": "EG.EndiRT",
+                "note": "Peak end on the iRT scale. Its relationship to the apex is uncertain (see EG.StartiRT)"
+              },
+              {
+                "name": "EG_FWHM_iRT",
+                "source": "EG.FWHM (iRT)",
+                "note": "Width at half maximum on the iRT scale"
+              },
               {
                 "name": "EG_MeanApexRT",
                 "source": "EG.MeanApexRT",
-                "note": "A layer: differs between runs for the same precursor"
+                "note": "A layer: differs between runs for the same precursor. In minutes and usually equal to EG.ApexRT. The averaging method is undocumented"
               },
-              {"name": "EG_iRTEmpirical", "source": "EG.iRTEmpirical"},
-              {"name": "EG_RTPredicted", "source": "EG.RTPredicted"},
+              {
+                "name": "EG_iRTEmpirical",
+                "source": "EG.iRTEmpirical",
+                "note": "Observed apex on the iRT scale, close to EG.iRTPredicted"
+              },
+              {
+                "name": "EG_RTPredicted",
+                "source": "EG.RTPredicted",
+                "note": "Expected precursor time in minutes from library iRT calibrated into the run"
+              },
               {"name": "EG_IsImputed", "source": "EG.IsImputed"},
               {
                 "name": "EG_TargetQuantity_Settings",
@@ -116,13 +167,15 @@
                 "name": "FG_MS1RawQuantity",
                 "source": "FG.MS1RawQuantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MS1 quantity before normalization"
               },
               {
                 "name": "FG_MS2RawQuantity",
                 "source": "FG.MS2RawQuantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "MS2 quantity before normalization, the source of FG.Quantity for MS2 quantification (default)"
               },
               {"name": "FG_SignalToNoise", "source": "FG.SignalToNoise"},
               {"name": "FG_ShapeQualityScore", "source": "FG.ShapeQualityScore"}
@@ -138,10 +191,16 @@
               {
                 "name": "PEP_IsProteinGroupSpecific",
                 "source": "PEP.IsProteinGroupSpecific",
-                "type": "boolean"
+                "type": "boolean",
+                "note": "Specific to one group, distinct from PEP.IsProteotypic which tests proteotypicity"
               },
               {"name": "PEP_NrOfMissedCleavages", "source": "PEP.NrOfMissedCleavages"},
-              {"name": "EG_iRTPredicted", "source": "EG.iRTPredicted", "type": "number"},
+              {
+                "name": "EG_iRTPredicted",
+                "source": "EG.iRTPredicted",
+                "type": "number",
+                "note": "Library iRT of the precursor, constant across runs"
+              },
               {"name": "EG_AvgProfileQvalue", "source": "EG.AvgProfileQvalue", "type": "number"},
               {"name": "EG_MaxProfileQvalue", "source": "EG.MaxProfileQvalue", "type": "number"},
               {"name": "EG_MinProfileQvalue", "source": "EG.MinProfileQvalue", "type": "number"},
@@ -179,7 +238,8 @@
                 "name": "F_PeakArea",
                 "source": "F.PeakArea",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Fragment area before normalization. F.NormalizedPeakArea holds the normalized area"
               },
               {
                 "name": "F_PeakHeight",
@@ -231,7 +291,8 @@
                 "name": "PG_Quantity",
                 "source": "PG.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Protein-group quantity from precursors under the run's Cross-Run Normalization setting. The protein quantity method selects aggregation, such as top-N mean or MaxLFQ"
               }
             ]
           },

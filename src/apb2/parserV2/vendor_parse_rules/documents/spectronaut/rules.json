@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "7",
+  "file_version": "8",
   "software_name": "Spectronaut",
   "software_version_pattern": "^(19|20)\\..*",
   "hierarchy": "lfq",
@@ -43,7 +43,8 @@
             {
               "name": "PG_ProteinGroups",
               "source": "PG.ProteinGroups",
-              "roles": ["protein_assignment"]
+              "roles": ["protein_assignment"],
+              "note": "Semicolon-separated accessions of the protein group"
             },
             {"name": "apb_Decoy", "inputs": ["EG_IsDecoy"], "how": "decoy", "equals": "true"},
             {"name": "apb_Contaminant", "how": "unmarked"}
@@ -74,31 +75,81 @@
                 "name": "FG_Quantity",
                 "source": "FG.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor quantity at the selected MS level. The parameter file's Cross-Run Normalization setting determines normalization"
               },
               {"name": "EG_MaxChannelQvalue", "source": "EG.MaxChannelQvalue"},
               {"name": "EG_MinChannelQvalue", "source": "EG.MinChannelQvalue"},
-              {"name": "EG_PEP", "source": "EG.PEP"},
-              {"name": "EG_Qvalue", "source": "EG.Qvalue", "required": true},
+              {
+                "name": "EG_PEP",
+                "source": "EG.PEP",
+                "note": "Run-specific precursor posterior error probability. Values varied across runs for all 120,858 multi-run precursors in 2eb6ecaa (19/20) and across charge states for 56,329 of 56,446 multi-charge groups"
+              },
+              {
+                "name": "EG_Qvalue",
+                "source": "EG.Qvalue",
+                "required": true,
+                "note": "Run-specific precursor q-value. Values varied across runs for all 120,858 multi-run precursors in 2eb6ecaa (19/20)"
+              },
               {"name": "EG_IsUserPeak", "source": "EG.IsUserPeak"},
               {"name": "FG_PrecMzCalibrated", "source": "FG.PrecMzCalibrated"},
               {"name": "FG_CScore", "source": "FG.CScore"},
               {"name": "FG_Qvalue", "source": "FG.Qvalue", "required": true},
-              {"name": "EG_ApexRT", "source": "EG.ApexRT"},
-              {"name": "EG_StartRT", "source": "EG.StartRT"},
-              {"name": "EG_EndRT", "source": "EG.EndRT"},
-              {"name": "EG_FWHM", "source": "EG.FWHM"},
-              {"name": "EG_PeakWidth", "source": "EG.PeakWidth"},
-              {"name": "EG_StartiRT", "source": "EG.StartiRT"},
-              {"name": "EG_EndiRT", "source": "EG.EndiRT"},
-              {"name": "EG_FWHM_iRT", "source": "EG.FWHM (iRT)"},
+              {
+                "name": "EG_ApexRT",
+                "source": "EG.ApexRT",
+                "note": "Precursor peak apex in minutes. Values near 14 in a 15-minute Astral run reached 249 in a 240-minute run"
+              },
+              {
+                "name": "EG_StartRT",
+                "source": "EG.StartRT",
+                "note": "Elution peak start in minutes, earlier than EG.ApexRT in all but 0.01% of rows"
+              },
+              {
+                "name": "EG_EndRT",
+                "source": "EG.EndRT",
+                "note": "Elution peak end in minutes, after EG.ApexRT"
+              },
+              {
+                "name": "EG_FWHM",
+                "source": "EG.FWHM",
+                "note": "Peak width at half maximum in minutes. EG.FWHM (iRT) uses the iRT scale"
+              },
+              {
+                "name": "EG_PeakWidth",
+                "source": "EG.PeakWidth",
+                "note": "Full peak width in minutes, wider than EG.FWHM"
+              },
+              {
+                "name": "EG_StartiRT",
+                "source": "EG.StartiRT",
+                "note": "Peak start on the iRT scale. Start and end bracket EG.iRTEmpirical in only a quarter of a 240-minute report, so the relationship is uncertain"
+              },
+              {
+                "name": "EG_EndiRT",
+                "source": "EG.EndiRT",
+                "note": "Peak end on the iRT scale. Its relationship to the apex is uncertain (see EG.StartiRT)"
+              },
+              {
+                "name": "EG_FWHM_iRT",
+                "source": "EG.FWHM (iRT)",
+                "note": "Width at half maximum on the iRT scale"
+              },
               {
                 "name": "EG_MeanApexRT",
                 "source": "EG.MeanApexRT",
-                "note": "A layer: differs between runs for the same precursor"
+                "note": "A layer: differs between runs for the same precursor. In minutes and usually equal to EG.ApexRT. The averaging method is undocumented"
               },
-              {"name": "EG_iRTEmpirical", "source": "EG.iRTEmpirical"},
-              {"name": "EG_RTPredicted", "source": "EG.RTPredicted"},
+              {
+                "name": "EG_iRTEmpirical",
+                "source": "EG.iRTEmpirical",
+                "note": "Observed apex on the iRT scale, close to EG.iRTPredicted"
+              },
+              {
+                "name": "EG_RTPredicted",
+                "source": "EG.RTPredicted",
+                "note": "Expected precursor time in minutes from library iRT calibrated into the run"
+              },
               {"name": "EG_IsImputed", "source": "EG.IsImputed"},
               {
                 "name": "EG_ReferenceQuantity_Settings",
@@ -153,7 +204,12 @@
               {"name": "EG_UserGroup", "source": "EG.UserGroup"},
               {"name": "EG_Workflow", "source": "EG.Workflow"},
               {"name": "EG_IsDecoy", "source": "EG.IsDecoy", "type": "boolean"},
-              {"name": "EG_iRTPredicted", "source": "EG.iRTPredicted", "type": "number"},
+              {
+                "name": "EG_iRTPredicted",
+                "source": "EG.iRTPredicted",
+                "type": "number",
+                "note": "Library iRT of the precursor, constant across runs"
+              },
               {"name": "EG_AvgProfileQvalue", "source": "EG.AvgProfileQvalue", "type": "number"},
               {"name": "EG_MaxProfileQvalue", "source": "EG.MaxProfileQvalue", "type": "number"},
               {"name": "EG_MinProfileQvalue", "source": "EG.MinProfileQvalue", "type": "number"},
@@ -203,7 +259,8 @@
                 "name": "F_PeakArea",
                 "source": "F.PeakArea",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Fragment area before normalization. F.NormalizedPeakArea holds the normalized area"
               }
             ]
           },
@@ -251,12 +308,17 @@
                 "name": "PG_Quantity",
                 "source": "PG.Quantity",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Protein-group quantity from precursors under the run's Cross-Run Normalization setting. The protein quantity method selects aggregation, such as top-N mean or MaxLFQ"
               },
               {"name": "PG_Cscore_Run_Wise", "source": "PG.Cscore (Run-Wise)"},
               {"name": "PG_PEP_Run_Wise", "source": "PG.PEP (Run-Wise)"},
               {"name": "PG_PValue_Run_Wise", "source": "PG.PValue (Run-Wise)"},
-              {"name": "PG_QValue_Run_Wise", "source": "PG.QValue (Run-Wise)"},
+              {
+                "name": "PG_QValue_Run_Wise",
+                "source": "PG.QValue (Run-Wise)",
+                "note": "Run-wise protein-group q-value. It varied across runs for every multi-run group in 2eb6ecaa (9,360) and 790d6197 (11,434)"
+              },
               {"name": "PG_RunEvidenceCount", "source": "PG.RunEvidenceCount", "type": "integer"}
             ]
           },
@@ -274,7 +336,12 @@
               {"name": "PG_Cscore", "source": "PG.Cscore", "type": "number"},
               {"name": "PG_PEP", "source": "PG.PEP", "type": "number"},
               {"name": "PG_Pvalue", "source": "PG.Pvalue", "type": "number"},
-              {"name": "PG_Qvalue", "source": "PG.Qvalue", "type": "number"},
+              {
+                "name": "PG_Qvalue",
+                "source": "PG.Qvalue",
+                "type": "number",
+                "note": "Experiment-wide protein-group q-value, constant across runs for every group in 2eb6ecaa (9,360) and 790d6197 (11,434)"
+              },
               {"name": "EG_IsDecoy", "source": "EG.IsDecoy", "type": "boolean", "required": false}
             ]
           }

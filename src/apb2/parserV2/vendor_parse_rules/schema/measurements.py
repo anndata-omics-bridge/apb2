@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 
 from apb2.parserV2.vendor_parse_rules.schema.base import (
     DuplicateMode,
+    EvidenceUrls,
     ModelBase,
     Note,
     VersionPattern,
@@ -111,6 +112,7 @@ class NumericLayer(ModelBase):
     required: bool
     roles: list[SemanticRole] = Field(default_factory=list)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
 
     @model_validator(mode="after")
     def _validate_one_threshold(self) -> NumericLayer:
@@ -146,6 +148,7 @@ class FactorLayer(ModelBase):
     required: bool
     roles: list[SemanticRole] = Field(default_factory=list)
     note: Note = None
+    evidence_urls: EvidenceUrls | None = Field(default=None, exclude_if=lambda urls: urls is None)
 
 
 type Layer = Annotated[NumericLayer | FactorLayer, Field(discriminator="encoding_mode")]

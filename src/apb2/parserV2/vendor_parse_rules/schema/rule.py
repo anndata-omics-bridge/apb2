@@ -234,7 +234,7 @@ def _check_names(kind: str, entries: Sequence[ColumnEntry] | Sequence[Layer]) ->
 
     The exception is a column the vendor spells differently across versions: entries of one
     exact name, each with a ``version``, which a file picks by the source its header carries.
-    They agree on all but ``source``, ``version`` and ``note``, and are optional, as no file of
+    They agree on all but ``source``, ``version``, ``note`` and ``evidence_urls``, and are optional, as no file of
     other versions carries their source.
     """
     by_name: dict[str, list[ColumnEntry | Layer]] = {}
@@ -250,12 +250,15 @@ def _check_names(kind: str, entries: Sequence[ColumnEntry] | Sequence[Layer]) ->
                 f"carries a version: {names}"
             )
         shared = {
-            json.dumps(entry.model_dump(exclude={"source", "version", "note"}), sort_keys=True)
+            json.dumps(
+                entry.model_dump(exclude={"source", "version", "note", "evidence_urls"}),
+                sort_keys=True,
+            )
             for entry in clash
         }
         if len(shared) > 1:
             raise ValueError(
-                f"entries named {names[0]!r} differ in more than source, version and note"
+                f"entries named {names[0]!r} differ in more than source, version, note and evidence_urls"
             )
 
 

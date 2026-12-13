@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "4",
+  "file_version": "5",
   "software_name": "pb_custom",
   "software_version_pattern": "^.*$",
   "hierarchy": "lfq",
@@ -26,14 +26,20 @@
                 "name": "Intensity",
                 "source": "^(?P<sample>.+)$",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Submitter-supplied intensities with no parameter file documenting normalization"
               }
             ]
           },
           "columns": {
             "var": [
               {"name": "Sequence", "source": "Sequence"},
-              {"name": "Proteins", "source": "Proteins", "roles": ["fasta_accessions"]},
+              {
+                "name": "Proteins",
+                "source": "Proteins",
+                "roles": ["fasta_accessions"],
+                "note": "Submitter-supplied matches without an inferred protein group"
+              },
               {"name": "Charge", "source": "Charge", "type": "integer"},
               {"name": "ProForma_peptidoform", "source": "Modified sequence"},
               {"name": "apb_Decoy", "how": "unmarked"},

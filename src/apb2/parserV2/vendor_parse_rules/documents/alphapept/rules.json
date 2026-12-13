@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "AlphaPept",
   "software_version_pattern": "^0\\.5\\.",
   "hierarchy": "lfq",
@@ -26,7 +26,8 @@
                 "name": "ms1_int_sum_apex_dn",
                 "source": "ms1_int_sum_apex_dn",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Summed MS1 apex intensity after delayed normalization, indicated by the _dn suffix"
               },
               {
                 "name": "ms1_int_sum_apex",
@@ -38,7 +39,8 @@
                 "name": "ms1_int_sum_area",
                 "source": "ms1_int_sum_area",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Summed MS1 peak area before delayed normalization"
               },
               {
                 "name": "ms1_int_max_apex",
@@ -53,12 +55,54 @@
                 "missing_values": ["<=0"]
               },
               {"name": "score", "source": "score"},
-              {"name": "q_value", "source": "q_value"},
-              {"name": "rt", "source": "rt"},
-              {"name": "rt_start", "source": "rt_start"},
-              {"name": "rt_end", "source": "rt_end"},
-              {"name": "rt_calib", "source": "rt_calib"},
-              {"name": "fwhm", "source": "fwhm"},
+              {
+                "name": "q_value",
+                "source": "q_value",
+                "note": "score_hdf applies cut_global_fdr at precursor level separately to each file",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/score.py"
+                ]
+              },
+              {
+                "name": "rt",
+                "source": "rt",
+                "note": "MS1 peak apex, equal to rt_apex. Unit depends on the input route and has not been established for all inputs",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/io.py"
+                ]
+              },
+              {
+                "name": "rt_start",
+                "source": "rt_start",
+                "note": "Start of the MS1 peak. Unit depends on the input route and has not been established for all inputs",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/io.py"
+                ]
+              },
+              {
+                "name": "rt_end",
+                "source": "rt_end",
+                "note": "End of the MS1 peak. Unit depends on the input route and has not been established for all inputs",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/io.py"
+                ]
+              },
+              {
+                "name": "rt_calib",
+                "source": "rt_calib",
+                "note": "Apex after alignment for matching between runs, sometimes minutes from rt. Unit depends on the input route and has not been established for all inputs",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/matching.py"
+                ]
+              },
+              {
+                "name": "fwhm",
+                "source": "fwhm",
+                "note": "MS1 peak width at half maximum on the rt axis. Unit depends on the input route and has not been established for all inputs",
+                "evidence_urls": [
+                  "https://github.com/MannLabs/alphapept/blob/master/alphapept/io.py"
+                ]
+              },
               {"name": "n_fragments_matched", "source": "n_fragments_matched"}
             ]
           },

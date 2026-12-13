@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "5",
+  "file_version": "6",
   "software_name": "AlphaDIA",
   "software_version_pattern": "^1\\.10(?:\\.|-|$)",
   "hierarchy": "lfq",
@@ -32,7 +32,9 @@
                 "name": "Intensity",
                 "source": "^(?P<sample>(?!(?:mod_seq_charge_hash|genes|decoy|mods|mod_sites|sequence|charge|proteins|pg)$).+)$",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "note": "Precursor directLFQ matrix normalized when search_output.normalize_lfq is enabled (default)",
+                "evidence_urls": ["https://doi.org/10.1016/j.mcpro.2023.100581"]
               }
             ]
           },

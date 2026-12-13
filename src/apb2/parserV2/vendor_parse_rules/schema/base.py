@@ -47,6 +47,23 @@ type Note = Annotated[
 ]
 
 
+def _distinct_urls(urls: list[str]) -> list[str]:
+    if len(set(urls)) != len(urls):
+        raise ValueError("duplicate evidence URL")
+    return urls
+
+
+type EvidenceUrls = Annotated[
+    list[Annotated[str, Field(pattern=r"^https?://[^\s/?#]+(?:[/?#]\S*)?$")]],
+    Field(
+        min_length=1,
+        description="Sources documenting the vendor column or layer. Parsing ignores them.",
+        json_schema_extra={"uniqueItems": True},
+    ),
+    AfterValidator(_distinct_urls),
+]
+
+
 def _compiled_version(pattern: str | None) -> str | None:
     if pattern is not None:
         try:
