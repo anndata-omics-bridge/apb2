@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
@@ -33,16 +34,8 @@ _VENDOR_SYSTEM_MAP = {
     "Thermo": "Thermo Orbitrap",
     "Bruker": "TOF",
 }
-_MS1_STATIC = re.compile(r"MS1 Tolerance \(Th\):\s*(\S*)")
-_MS2_STATIC = re.compile(r"MS2 Tolerance \(Th\):\s*(\S*)")
-_MS1_RELATIVE = re.compile(r"MS1 Tolerance \(ppm\):\s*(\S*)")
-_MS2_RELATIVE = re.compile(r"MS2 Tolerance \(ppm\):\s*(\S*)")
-_MAIN_SEARCH = re.compile(r"Main Search:\s*(.*)")
-# Spectronaut's calibration mode names the unit its two tolerance lines carry.
-_CALIBRATION_PATTERNS = {
-    "Static": ("Th", _MS1_STATIC, _MS2_STATIC),
-    "Relative": ("ppm", _MS1_RELATIVE, _MS2_RELATIVE),
-}
+_TREE_PREFIX = " \t│├─└"
+_CALIBRATION_UNITS = {"Static": "Th", "Relative": "ppm"}
 
 # Fallback mapping for modifications without parenthesized residue specifiers.
 MODIFICATION_MAPPING = {
@@ -111,6 +104,47 @@ def _peptide_charge_range(lines: list[str]) -> tuple[int | None, int | None]:
     return charge, charge
 
 
+@dataclass(frozen=True, slots=True)
+class _SettingsSection:
+    """A Spectronaut heading's value and the lines nested beneath it."""
+
+    lines: list[str]
+    value: str = ""
+
+    def find(self, name: str) -> _SettingsSection | None:
+        """Stop at the next sibling or ancestor, even when a setting is missing."""
+        for index, line in enumerate(self.lines):
+            label, _, value = line.lstrip(_TREE_PREFIX).partition(":")
+            if label.rstrip() != name:
+                continue
+            depth = self._indent(line)
+            end = index + 1
+            while end < len(self.lines):
+                child = self.lines[end]
+                if child.lstrip(_TREE_PREFIX) and self._indent(child) <= depth:
+                    break
+                end += 1
+            return _SettingsSection(self.lines[index + 1 : end], value.strip())
+        return None
+
+    @staticmethod
+    def _indent(line: str) -> int:
+        # Spacing after the branch marker varies even between siblings.
+        return len(line) - len(line.lstrip(" \t│"))
+
+    def tolerance(self, system: str, level: str, unit: str) -> MassTolerance:
+        field = f"{level} Tolerance ({unit})"
+        setting = self.find(field)
+        if setting is None:
+            raise ParamsError(f"Spectronaut {system} Main Search setting {field!r} is missing")
+        value = re.split(r"\s", setting.value, maxsplit=1)[0]
+        return MassTolerance(
+            mode="absolute",
+            value=_decimal(value, field),
+            unit=tolerance_unit(unit),
+        )
+
+
 def _extract_tolerances(
     lines: list[str],
     system: str,
@@ -121,66 +155,18 @@ def _extract_tolerances(
     system, then ``Main Search``, whose calibration mode decides which unit the two numbers
     below it carry. ``Dynamic`` means it calibrated them from the data instead.
     """
-    system_lines = _tolerance_system_lines(lines, system)
-    calibration, main_search_lines = _main_search_block(system_lines)
-    if calibration is None:
-        return None, None
-    if calibration == "Dynamic":
+    section = _SettingsSection(lines)
+    for name in (r"Pulsar Search\Tolerances", system, "Main Search"):
+        nested = section.find(name)
+        if nested is None:
+            return None, None
+        section = nested
+    if section.value == "Dynamic":
         return automatic_tolerance(), automatic_tolerance()
-    patterns = _CALIBRATION_PATTERNS.get(calibration)
-    if patterns is None:
+    unit = _CALIBRATION_UNITS.get(section.value)
+    if unit is None:
         return None, None
-    unit, ms1_pattern, ms2_pattern = patterns
-    ms1 = _first_regex_value(main_search_lines, ms1_pattern)
-    ms2 = _first_regex_value(main_search_lines, ms2_pattern)
-    if ms1 is None or ms2 is None:
-        return None, None
-    return (
-        MassTolerance(
-            mode="absolute",
-            value=_decimal(ms1, f"MS1 Tolerance ({unit})"),
-            unit=tolerance_unit(unit),
-        ),
-        MassTolerance(
-            mode="absolute",
-            value=_decimal(ms2, f"MS2 Tolerance ({unit})"),
-            unit=tolerance_unit(unit),
-        ),
-    )
-
-
-def _tolerance_system_lines(lines: list[str], system: str) -> list[str]:
-    """Return lines following the requested system in Spectronaut's tolerance block."""
-    in_tolerance_block = False
-    in_system_block = False
-    result: list[str] = []
-    for line in lines:
-        if line.startswith("Pulsar Search\\Tolerances"):
-            in_tolerance_block = True
-            continue
-        if not in_tolerance_block:
-            continue
-        if line.startswith(system):
-            in_system_block = True
-            continue
-        if in_system_block:
-            result.append(line)
-    return result
-
-
-def _first_regex_value(lines: list[str], pattern: re.Pattern[str]) -> str | None:
-    for line in lines:
-        if match := pattern.search(line):
-            return match.group(1).strip()
-    return None
-
-
-def _main_search_block(lines: list[str]) -> tuple[str | None, list[str]]:
-    """Return the calibration mode and settings below ``Main Search``."""
-    for index, line in enumerate(lines):
-        if match := _MAIN_SEARCH.search(line):
-            return match.group(1).strip(), lines[index + 1 :]
-    return None, []
+    return section.tolerance(system, "MS1", unit), section.tolerance(system, "MS2", unit)
 
 
 def extract_params(source: _Source) -> Parameters:
@@ -188,7 +174,7 @@ def extract_params(source: _Source) -> Parameters:
 
     Mirrors ``proteobench.io.params.spectronaut.read_spectronaut_settings``.
     """
-    lines = read_lines(source, strip=True)
+    lines = read_lines(source)
     vendor = settings_value(lines, "Vendor:")
     if vendor not in _VENDOR_SYSTEM_MAP:
         raise ParamsError(
@@ -205,11 +191,9 @@ def extract_params(source: _Source) -> Parameters:
         )
     software_version = header[1]
 
-    # Strip tree-drawing characters present in some Spectronaut exports.
-    lines = [re.sub(r"^[\s│├─└]*", "", line).strip() for line in lines]
-
     precursor_tol, fragment_tol = _extract_tolerances(lines, system)
 
+    lines = [line.lstrip(_TREE_PREFIX).strip() for line in lines]
     ident_psm = _qvalue(lines, "Precursor Qvalue Cutoff:")
     ident_protein = _qvalue(lines, "Protein Qvalue Cutoff (Experiment):")
 

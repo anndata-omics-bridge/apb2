@@ -9,13 +9,13 @@ export APB2_TEST_DATA
 
 .DEFAULT_GOAL := help
 .PHONY: help sync format format-check lint typecheck deps test build docs docs-serve \
-	docs-serve-public rules-bundle check clean
+	docs-serve-public rules-bundle check check-full clean
 
 help:  ## Show developer commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-sync:  ## Synchronize the locked development environment
+sync:  ## Synchronize the development environment
 	uv sync --group dev --all-extras
 
 format:  ## Format and autofix source and tests; lay out the packaged rules.json files
@@ -36,8 +36,9 @@ typecheck:  ## Run standard Pyright in strict mode
 deps:  ## Validate dependency declarations
 	$(VENV_BIN)/deptry .
 
-test:  ## Run tests with branch coverage
+test:  ## Run tests with branch coverage, then check source examples
 	$(VENV_BIN)/pytest --cov --cov-branch
+	$(VENV_BIN)/pytest -q --doctest-modules src/apb2
 
 build:  ## Build and validate source and wheel distributions
 	uv build
@@ -58,6 +59,16 @@ rules-bundle:  ## Build the parsing-rules bundle APB Studio's rules viewer reads
 
 check:  ## Run every merge-blocking quality gate
 	$(MAKE) format-check lint typecheck deps test build docs
+
+check-full: check  ## Before pushing, validate both distributions and try the wheel without extras
+	@set -eu; \
+	version=$$(uv version --short); \
+	wheel="dist/apb2-$$version-py3-none-any.whl"; \
+	$(VENV_BIN)/twine check --strict "$$wheel" "dist/apb2-$$version.tar.gz"; \
+	uv run --isolated --no-project --python $(VENV_BIN)/python --with "$$wheel" \
+		sh -ec 'python -I -c "import apb2.api; print(apb2.api.__file__)"; \
+			actual=$$(apb2 --version); echo "apb2 $$actual (expected $$1)"; \
+			test "$$actual" = "$$1"' sh "$$version"
 
 clean:  ## Remove generated build and quality artifacts
 	$(VENV_BIN)/python -c "import shutil; [shutil.rmtree(path, ignore_errors=True) for path in ('build', 'dist', 'public', '.pytest_cache', '.ruff_cache')]"

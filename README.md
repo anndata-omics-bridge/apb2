@@ -15,10 +15,7 @@ constraints the result must satisfy. One shared parser applies those rules, so a
 input format can usually be supported by adding or updating a rule instead of writing a dedicated
 reader.
 
-Read the rendered [APB2 documentation](https://anndata-omics-bridge.github.io/apb2/) or its
-[source index](https://github.com/anndata-omics-bridge/apb2/blob/main/docs/index.md). The [supported-software matrix](https://anndata-omics-bridge.github.io/apb2/supported_software/) lists
-every packaged software version, quantification level, vendor input type, table shape, and
-parameter parser.
+Start with the [MaxQuant quickstart](https://anndata-omics-bridge.github.io/apb2/quickstart/) to convert six public runs on the command line and in Python. The [documentation](https://anndata-omics-bridge.github.io/apb2/) includes a [supported-software matrix](https://anndata-omics-bridge.github.io/apb2/supported_software/) listing versions, quantification levels, input tables and parameter parsers.
 
 Try it online:
 
@@ -50,9 +47,9 @@ To install only the `apb2` command, use `uv tool install apb2`.
 
 ## Statement of need
 
-Each proteomics quantification tool writes its results in its own tables. Column names, wide or long layout, the levels reported (fragment, precursor, peptide, protein) and modification syntax differ between tools and change between versions of the same tool. Every downstream analysis package therefore maintains its own readers, and each reader covers a few tools and versions.
+Proteomics tools report quantities at different levels, from fragments to protein groups. To compare results across tools, analysts have to reconcile table layouts, identifiers and modification syntax that can change even between versions of the same tool.
 
-APB2 replaces those readers with one parser and one rule document per vendor table. The result has the same layout for every tool: one AnnData per quantification level, with samples as observations and features as variables, peptidoforms in ProForma notation, and the search settings read from the tool's parameter file. Supporting a new tool or version means writing or editing a rule document, which a proteomics analyst can review without reading parser code.
+APB2 stores each selected level in an AnnData object with samples as observations and features as variables. It represents peptidoforms in ProForma notation and records search settings from supported parameter files. Analysts can inspect the column mappings in the packaged rules. Python preparation hooks join related tables or reshape rows such as chromatographic peaks before the shared parser applies the rules.
 
 APB2 is for developers of analysis and benchmarking software who need many tools' outputs in one form, and for analysts who want to bring results from several tools into the [scverse](https://scverse.org/) ecosystem. It was built for ProteoBench and prolfquapp, which both read the outputs of many tools.
 
@@ -63,10 +60,12 @@ Other Python packages read some of these tables:
 - [alphabase](https://github.com/MannLabs/alphabase) `psm_reader`: PSM and precursor tables from AlphaDIA, AlphaPept, DIA-NN, MaxQuant, MSFragger, pFind, Sage and Spectronaut into one pandas table for the AlphaX tools, with a column mapping and a reader class per tool
 - [psm_utils](https://github.com/compomics/psm_utils): identification results from many search engines into a list of peptide-spectrum matches; no quantification matrices
 - [msmu](https://github.com/bertis-informatics/msmu): Sage, DIA-NN, MaxQuant and FragPipe output into MuData with a reader per tool, followed by its own summarization, normalization and statistics
-- [ProteoPy](https://github.com/UKHD-NP/proteopy): DIA-NN, MaxQuant and generic tables into AnnData, followed by its own analysis
+- [ProteoPy readers](https://proteopy.readthedocs.io/en/stable/api/read.html) for DIA-NN and generic long tables produce AnnData for downstream analysis
 - [pyteomics](https://github.com/levitsky/pyteomics): standard formats such as mzML, mzIdentML, pepXML and mzTab, not tool-specific quantification tables
 
-APB2 differs in three ways. Support for a tool is declared in a rule document rather than coded. It converts every level a tool's tables report, from fragment to gene, together with the tool's search settings, and never derives one level from another. It only converts, so normalization, aggregation and statistics stay with the packages above; [apb-export](https://github.com/anndata-omics-bridge/apb-export) writes APB2 results as input for msmu, ProteoPy, alphapepttools, prolfqua, MSstats, Perseus and QFeatures.
+For example, [msmu’s MaxQuant reader](https://github.com/bertis-informatics/msmu/blob/fafd424cfe6f96e45f34524878d6983b5c4d4d82/msmu/_read_write/_reader_registry.py#L143-L161) takes `evidence.txt`, a label and an acquisition mode. In the [six-run quickstart](https://anndata-omics-bridge.github.io/apb2/quickstart/), APB2 reads four MaxQuant tables and `mqpar.xml`. It preserves the reported ion, peptidoform, peptide and protein group quantities alongside the search settings, so analysts can compare MaxQuant’s own protein estimates without recomputing them from ions.
+
+Normalization, aggregation and statistical analysis are separate steps. [apb-export](https://github.com/anndata-omics-bridge/apb-export) writes APB2 results for msmu, ProteoPy, alphapepttools, prolfqua, MSstats, Perseus and QFeatures.
 
 ## Motivation and origin
 
@@ -168,15 +167,16 @@ Conversion and sample annotation are separate parts of APB2. Their designs and d
 
 ## Development
 
+With Git, [uv](https://docs.astral.sh/uv/) and Make installed, run the following from the directory where you keep your projects.
+
 ```bash
+git clone https://github.com/anndata-omics-bridge/apb2.git
+cd apb2
 uv sync --group dev --all-extras
 make check
-make docs
 ```
 
-All Python commands run from the synchronized project `.venv`.
-`make docs-serve` serves the user documentation locally. GitHub Actions publishes the strict
-Zensical build to GitHub Pages from `main`.
+Use `uv run apb2 --version` to check the local installation. `make check` includes doctests and a strict documentation build. Before pushing, run `make check-full` to also validate the distributions and test the installed wheel without extras. Use `make docs-serve` to serve the site locally. GitHub Actions publishes the site from `main`.
 
 The rule JSON Schema is a packaged artifact. Developers regenerate it from the Parser V2 rule
 package rather than through a user-facing CLI command:

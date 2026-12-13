@@ -9,6 +9,7 @@ import pytest
 
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 from apb2.parserV2.vendor_params.parsers.spectronaut import extract_params
+from parserV2.fixtures import committed_params
 from parserV2.vendor_params import proteobench_params
 
 PROTEOBENCH_PARAMS = Path(__file__).resolve().parent / "params"
@@ -188,3 +189,68 @@ def test_an_empty_tolerance_is_a_params_error() -> None:
     )
     with pytest.raises(ParamsError, match=r"MS1 Tolerance \(Th\) must be a number, not ''"):
         extract_params(BytesIO(source))
+
+
+def _orbitrap_main_search(fixture: str) -> tuple[str, str, str]:
+    """Split the fixture around Orbitrap's Main Search, leaving calibration and TOF intact."""
+    source = (PROTEOBENCH_PARAMS / fixture).read_text(encoding="utf-8")
+    lines = source.replace("Vendor: Bruker", "Vendor: Thermo").splitlines(keepends=True)
+    orbitrap = next(i for i, line in enumerate(lines) if "Thermo Orbitrap:" in line)
+    main = next(i for i, line in enumerate(lines) if i > orbitrap and "Main Search:" in line)
+    tof = next(i for i, line in enumerate(lines) if "TOF:" in line)
+    return "".join(lines[:main]), "".join(lines[main:tof]), "".join(lines[tof:])
+
+
+def test_orbitrap_uses_its_own_main_search_tolerances() -> None:
+    before, main, tof = _orbitrap_main_search("Spectronaut_static.txt")
+    tof = tof.replace("MS1 Tolerance (Th):\t5", "MS1 Tolerance (Th):\t37")
+    params = extract_params(StringIO(before + main + tof))
+    assert params.precursor_mass_tolerance is not None
+    assert params.precursor_mass_tolerance.value == 10
+    assert params.fragment_mass_tolerance is not None
+    assert params.fragment_mass_tolerance.value == 5
+
+
+@pytest.mark.parametrize("fixture", ["Spectronaut_static.txt", "Spectronaut_relative.txt"])
+@pytest.mark.parametrize("field", ["MS1 Tolerance", "MS2 Tolerance"])
+def test_missing_orbitrap_tolerance_cannot_come_from_calibration_or_tof(
+    fixture: str, field: str
+) -> None:
+    before, main, tof = _orbitrap_main_search(fixture)
+    assert field in main
+    incomplete = "".join(line for line in main.splitlines(keepends=True) if field not in line)
+
+    with pytest.raises(ParamsError, match=rf"Thermo Orbitrap.*{field}"):
+        extract_params(StringIO(before + incomplete + tof))
+
+
+def test_main_search_ends_before_a_later_calibration_search() -> None:
+    before, main, tof = _orbitrap_main_search("Spectronaut_static.txt")
+    heading = main.splitlines(keepends=True)[0]
+    calibration = main.replace("Main Search:", "Calibration Search:")
+    with pytest.raises(ParamsError, match=r"Thermo Orbitrap.*MS1 Tolerance"):
+        extract_params(StringIO(before + heading + calibration + tof))
+
+
+def test_missing_orbitrap_main_search_cannot_select_tof() -> None:
+    before, _, tof = _orbitrap_main_search("Spectronaut_static.txt")
+    params = extract_params(StringIO(before + tof))
+    assert params.precursor_mass_tolerance is None
+    assert params.fragment_mass_tolerance is None
+
+
+def test_instrument_outside_pulsar_tolerances_is_ignored() -> None:
+    before, main, tof = _orbitrap_main_search("Spectronaut_static.txt")
+    before = before.replace("Thermo Orbitrap:", "Other instrument:")
+    later = "   ├─ Other settings\n   │  └─ Thermo Orbitrap:\n"
+    params = extract_params(StringIO(before + later + main + tof))
+    assert params.precursor_mass_tolerance is None
+    assert params.fragment_mass_tolerance is None
+
+
+def test_spectronaut_21_without_pulsar_tolerances() -> None:
+    paths = committed_params("spectronaut/v21")
+    assert paths is not None
+    params = extract_params(paths[0])
+    assert params.precursor_mass_tolerance is None
+    assert params.fragment_mass_tolerance is None

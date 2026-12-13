@@ -1,6 +1,20 @@
 # Changes
 
-## 2026-12-09
+## 0.1.5 (unreleased)
+
+When upgrading from 0.1.4, check protein assignments, modification identifiers and how you handle invalid search settings. Reconvert source tables before comparing identifiers or protein lists across releases.
+
+- **Protein inference** — Use `protein_assignment` for the group assigned by the engine and `fasta_accessions` for matched proteins. MSAngel and ProlineStudio ions now retain accessions from every reported set while keeping the best-ranked assignment
+- **i2MassChroQ** — Join on the updated Unimod identifiers in `ProForma_peptidoform` and `ProForma_ion`. The original vendor notation remains available in `ProForma`
+- **Search settings** — Catch `apb2.api.ParamsError` for vendor format errors when parsing parameters directly and `ConversionError` during conversion. Incomplete Spectronaut searches can no longer borrow tolerances from a different instrument
+- **Output** — AnnData and MuData writers create missing output directories. Sidecars and timing files respect the process umask
+- **Rules and documentation** — Optional `evidence_urls` link column and layer descriptions to supporting sources. The MaxQuant quickstart covers both command-line and Python conversion
+
+### 2026-12-13
+
+- **Breaking**, Spectronaut search parameters now use only the selected instrument’s `Main Search` tolerances. An incomplete Static or Relative search raises `ParamsError` naming the instrument and missing MS1 or MS2 setting. Previously, a Thermo Orbitrap search could silently take the TOF value.
+
+### 2026-12-09
 
 - **Breaking**, i2MassChroQ rules 5: `ProForma_peptidoform` and `ProForma_ion` carry Unimod accessions instead of i2MassChroQ's PSI-MOD ones, each the Unimod entry PSI-MOD cross-references: `PEPM[MOD:00719]TC[MOD:00397]IDEK` becomes `PEPM[UNIMOD:35]TC[UNIMOD:4]IDEK`. Modifications i2MassChroQ writes on the first residue become N-terminal: `A[MOD:00394]SPEPTIDEK` becomes `[UNIMOD:1]-ASPEPTIDEK`, `Q[MOD:01160]…` `[UNIMOD:385]-Q…`, `E[MOD:00704]…` `[UNIMOD:23]-E…`; `[42]-` becomes `[UNIMOD:1]-`. The vendor's column stays as the new var column `ProForma`
 - The modification registry adds Ammonia-loss (UNIMOD:385) and Dehydrated (UNIMOD:23) at any N-terminus. Where an entry naming a residue and terminus-wide entries share a mass, the mass lookup picks the residue's: FragPipe's `-17.0265` and `-18.0106` stay Gln->pyro-Glu and Glu->pyro-Glu
@@ -10,7 +24,7 @@
 - PEAKS parameters: a file without the `Precursor Mass Error Tolerance:` line every PEAKS report states raises `ParamsError` instead of parsing to an empty record
 - MetaMorpheus parameters: the version file must start with `MetaMorpheus: version <version>`; another text file raises `ParamsError` instead of giving a nonsense version
 
-## 2026-12-08
+### 2026-12-08
 
 - **Breaking**, MSAngel rules 7 and ProlineStudio rules 5: the ion's `Proteins` (`fasta_accessions`) lists the accessions of every protein set the ion sheet lists it under, not of the best-ranked set only; `GSELQNYFTK/2`, under `P61221|ABCE1_HUMAN` and `Q03195|RLI1_YEAST`, lists both. `protein_assignment` stays `samesets_accessions` of the best-ranked set. New var columns `all_samesets_accessions` and `all_subsets_accessions`
 - Rule schema: `per_feature` takes `every_row`, the protein-list members of all a feature's rows, those `rank_rows` drops included. It may read a vendor column another entry resolves otherwise; it carries or feeds `fasta_accessions` and never `protein_assignment`. The plan snapshot names its raw column `<source>@every_row`
@@ -22,7 +36,7 @@
 - Public API docstrings: arguments, return values, raised errors and an example for every `apb2.api` export
 - Documentation: a [quickstart](docs/quickstart.md), a contributing guide and a code of conduct
 
-## 2026-12-02
+### 2026-12-02
 
 - **Breaking**, rule roles: `protein_assignment` marks only the protein group the engine's protein inference assigned. Sage `proteins`, FragPipe ion `Protein`, PEAKS `Accession`, i2MassChroQ `proteins`, pb_custom `Proteins` and MaxQuant peptidoform `Proteins` list matched proteins and keep `fasta_accessions` alone; AlphaDIA 1.12's group is `pg`, not `proteins`
 

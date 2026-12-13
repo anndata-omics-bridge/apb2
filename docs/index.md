@@ -12,6 +12,8 @@ input format can usually be supported by adding or updating a rule instead of wr
 reader. The [rules-driven conversion guide](rule-based.md) shows this with equivalent long- and
 wide-format examples.
 
+Start with the [MaxQuant quickstart](quickstart.md). Convert six public runs into MuData from the command line, then use Python to inspect the reported quantities and write the protein groups to AnnData.
+
 Try it online:
 
 - [Rules viewer](https://apps-dev.bfabric.org/proteobridge/apb-rules/): every vendor table's parse rules, as apb2 packages them
