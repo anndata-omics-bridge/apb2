@@ -14,6 +14,11 @@
     {"rule": "metamorpheus/rules.json", "categories": ["DDA"]},
     {"rule": "msangel/rules.json", "categories": ["DDA"]},
     {"rule": "pb_custom/rules.json", "categories": ["DDA", "DIA"]},
+    {
+      "rule": "pb_custom_entrapment/rules.json",
+      "categories": [],
+      "reason": "Entrapment uploads report only q-values and cannot supply DDA or DIA quantification."
+    },
     {"rule": "peaks/rules.json", "categories": ["DDA", "DIA"]},
     {"rule": "prolinestudio/rules.json", "categories": ["DDA"]},
     {"rule": "quantms/rules.json", "categories": ["DDA"]},

@@ -46,13 +46,18 @@ apb2 convert report.parquet peptidoform_ion --software DIA-NN --output results/p
 
 APB2 reads the file format from the source extension; no separate DIA/DDA or Parquet/text switch is needed. DIA-NN 2.x uses declared MS1 columns to select its DDA primary layer, with the DIA layer as its declared default. If the file does not identify one rule or a required search setting cannot be inferred, conversion fails explicitly. A compound workflow must name the result producer, for example `DIA-NN` rather than `FragPipe` when DIA-NN produced the quantification table.
 
-ProteoBench Custom ion uploads use the same route:
+Choose the ProteoBench Custom rule by module. Both accept tab-delimited files without search parameters.
 
 ```bash
 apb2 convert CustomFormat_DDA_quant_ions_test.txt peptidoform_ion --software pb_custom --output results/custom
+apb2 convert custom_format_entrapment.csv peptidoform_ion --software pb_custom_entrapment --output results/entrapment
 ```
 
-The Custom rule accepts the wide table with `Sequence`, `Proteins`, `Charge`, `Modified sequence`, and one quantitative column per run. Search settings that are not established by the file remain unavailable; for example, Sage's charge-combination setting still requires a parameter file.
+Quantification (`pb_custom`) reads `Sequence`, `Proteins`, `Charge`, `Modified sequence` and one intensity column per run.
+
+[Entrapment](https://github.com/Proteobench/ProteoBench/blob/11006c27870872989a8216b0d3ce82471a02be17/docs/modules/dia/entrapment-dia-astral.md#L201-L214) (`pb_custom_entrapment`) reads `Peptide` (stripped), `Sequence` (ProForma), `Charge` and `Q-Value`. The single observation covers the entire submission. Its primary layer `Q_Value` holds the lowest reported q-value per precursor, including zero. This table has no abundance layer.
+
+Search settings that are not established by the file remain unavailable; for example, Sage's charge-combination setting still requires a parameter file.
 
 ## Convert every compatible level
 

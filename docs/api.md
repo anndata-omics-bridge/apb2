@@ -63,7 +63,7 @@ write_parsed_levels(parsed_levels, Path("results/groups.h5ad"))
 - `compiler.parameter_file` holds the input `records` and typed `parameters`, or is `None`. Accessing `compiler.parameters` without a parameter file raises `ValueError`
 - `compile()` returns a parser bound to the selected sources. Its `parse()` returns `ParsedLevels` in memory
 
-For a ProteoBench Custom upload, use `ParseRuleCompiler.detect(Path("custom.txt"), None, software="pb_custom", requested_levels=("peptidoform_ion",))`. The packaged rule needs no parameter file; `compiler.parameters` is unavailable in this case, while `compiler.detection` still describes the selected rule.
+For a ProteoBench Custom quantification upload, use `ParseRuleCompiler.detect(Path("custom.txt"), None, software="pb_custom", requested_levels=("peptidoform_ion",))`. For Custom entrapment, use `software="pb_custom_entrapment"` directly. This upload contains only q-values, so `get_rules()` omits it from the DDA and DIA quantification lists. Neither format needs a parameter file. Use `compiler.detection` for the selected rule. Accessing `compiler.parameters` raises `ValueError`.
 
 For vendor exports uploaded without search parameters, the Python API provides a separate constructor:
 

@@ -33,6 +33,7 @@ EXPECTED_EXTENSIONS = {
     "msangel": [".txt", ".xlsx"],
     "peaks": [".csv"],
     "pb_custom": [".txt", ".tsv"],
+    "pb_custom_entrapment": [".csv", ".tsv", ".txt"],
     "prolinestudio": [".txt", ".xlsx"],
     "quantms": [".csv"],
     "sage": [".tsv"],
@@ -76,7 +77,7 @@ def test_prepared_rules_do_not_bind_levels_to_independent_files() -> None:
     assert authored == {}
 
 
-def test_only_spectronaut_enables_physical_format_detection() -> None:
+def test_only_reviewed_formats_override_physical_defaults() -> None:
     detected: dict[str, set[str]] = {}
     for pair in document_pairs():
         for table in json.loads(pair.parser_v2_path.read_text(encoding="utf-8"))["tables"]:
@@ -86,6 +87,7 @@ def test_only_spectronaut_enables_physical_format_detection() -> None:
                 detected.setdefault(pair.key, set()).update(overrides)
 
     assert detected == {
+        "pb_custom_entrapment": {"delimiter"},
         "spectronaut": {"delimiter", "numbers"},
         "spectronaut/v21": {"delimiter", "numbers"},
         "spectronaut/v15": {"delimiter", "numbers", "encoding"},

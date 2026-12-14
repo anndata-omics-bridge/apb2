@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.11",
+  "file_version": "1",
+  "software_name": "pb_custom_entrapment",
+  "software_version_pattern": "^.*$",
+  "hierarchy": "lfq",
+  "parameter_file": "none",
+  "tables": [
+    {
+      "input": {
+        "shape": "wide",
+        "extensions": [".csv", ".tsv", ".txt"],
+        "delimiter": {"mode": "detect", "candidates": ["\t"]}
+      },
+      "base": {
+        "defaults": {
+          "var": {"type": "string", "required": true, "per_feature": "first"},
+          "layers": {"encoding_mode": "numeric", "type": "number", "required": false}
+        }
+      },
+      "levels": {
+        "peptidoform_ion": {
+          "axis": {"obs_keys": ["sample"], "var_keys": ["ProForma_ion"]},
+          "measurements": {
+            "primary_layer": "Q_Value",
+            "repeated_cells": {"mode": "keep_best", "by": "Q_Value", "best": "lowest"},
+            "layers": [
+              {
+                "name": "Q_Value",
+                "source": "^(?P<sample>Q-Value)$",
+                "note": "The single column holds the global precursor q-value for the entire submission"
+              }
+            ]
+          },
+          "columns": {
+            "var": [
+              {"name": "Peptide", "source": "Peptide"},
+              {"name": "Charge", "source": "Charge", "type": "integer"},
+              {"name": "ProForma_peptidoform", "source": "Sequence"},
+              {"name": "apb_Decoy", "how": "unmarked"},
+              {"name": "apb_Contaminant", "how": "unmarked"},
+              {
+                "name": "ProForma_ion",
+                "inputs": ["ProForma_peptidoform", "Charge"],
+                "how": "proforma_ion"
+              },
+              {"name": "ProForma_peptide", "inputs": ["Peptide"], "how": "stripped_sequence"}
+            ]
+          },
+          "sequence_syntax": {"plain_sequence": {"parser": "plain_sequence"}}
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "sample": "custom_format_entrapment.csv",
+  "params": [],
+  "levels": {
+    "peptidoform_ion": {
+      "observations": 1,
+      "variables": 301,
+      "layers": [
+        "Q_Value"
+      ]
+    }
+  }
+}

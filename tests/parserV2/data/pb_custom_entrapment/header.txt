@@ -1,0 +1,4 @@
+Peptide
+Sequence
+Charge
+Q-Value

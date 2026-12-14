@@ -319,7 +319,6 @@ def test_the_primary_layer_names_exactly_one_layer_and_is_required(
     assert len(untagged) == len(set(untagged))
     assert len(primary) == 1
     assert layer_required(rule.measurements, primary[0])
-    assert "abundance" in primary[0].roles
     # Promotion changes what is required, never the authored order.
     assert names == [layer.name for layer in rule.measurements.layers]
 
@@ -330,10 +329,9 @@ def test_every_declared_abundance_layer_is_tagged(
 ) -> None:
     rule = load_rule_document(pair.parser_v2_path).declared(level).declaration
     actual = {layer.name for layer in rule.measurements.layers if "abundance" in layer.roles}
-    expected = {
-        rule.measurements.primary_layer,
-        *_NON_PRIMARY_ABUNDANCE.get((pair.key, level), ()),
-    }
+    expected = set(_NON_PRIMARY_ABUNDANCE.get((pair.key, level), ()))
+    if pair.key != "pb_custom_entrapment":
+        expected.add(rule.measurements.primary_layer)
 
     assert actual == expected
 
@@ -1914,11 +1912,11 @@ def test_both_rule_shapes_are_represented_by_the_packaged_generation() -> None:
     ]
 
     assert sum(isinstance(rule, LongRule) for rule in shapes) == 28
-    assert sum(isinstance(rule, WideRule) for rule in shapes) == 14
+    assert sum(isinstance(rule, WideRule) for rule in shapes) == 15
     modes = [rule.measurements.repeated_cells.mode for rule in shapes]
     assert modes.count("error") == 21
     assert modes.count("same") == 18
-    assert modes.count("keep_best") == 3
+    assert modes.count("keep_best") == 4
     assert modes.count("sum") == 0
     assert sum(isinstance(rule.fragments, ColumnLabeledFragments) for rule in shapes) == 1
 
