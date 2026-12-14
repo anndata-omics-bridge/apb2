@@ -119,3 +119,20 @@ def test_a_missing_or_malformed_field_is_a_params_error(
     """An input error, not a ValueError or TOMLDecodeError escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(BytesIO(first), BytesIO(second))
+
+
+_PROVIDED_PRECURSOR_INFO = "UseProvidedPrecursorInfo = true"
+
+
+def test_charge_range_is_the_deconvolution_range_without_provided_precursor_info() -> None:
+    """Only deconvolution assigns charges, so its bounds are the searched range."""
+    toml = _toml_with(_PROVIDED_PRECURSOR_INFO, "UseProvidedPrecursorInfo = false")
+    params = extract_params(BytesIO(toml), BytesIO(_VERSION))
+    assert (params.min_precursor_charge, params.max_precursor_charge) == (1, 12)
+
+
+def test_charge_range_is_not_parsed_when_provided_precursor_info_is_left_out() -> None:
+    """MetaMorpheus defaults UseProvidedPrecursorInfo to true: the header charge is unbounded."""
+    toml = _toml_with(_PROVIDED_PRECURSOR_INFO, "")
+    params = extract_params(BytesIO(toml), BytesIO(_VERSION))
+    assert (params.min_precursor_charge, params.max_precursor_charge) == (None, None)
