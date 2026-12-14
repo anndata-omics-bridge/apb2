@@ -75,6 +75,7 @@
                 "source": "FG.Quantity",
                 "roles": ["abundance"],
                 "missing_values": ["<=0"],
+                "missing_tokens": ["NaN"],
                 "note": "Precursor quantity at the selected MS level. The parameter file's Cross-Run Normalization setting determines normalization"
               },
               {"name": "EG_MaxChannelQvalue", "source": "EG.MaxChannelQvalue"},
@@ -160,13 +161,15 @@
                 "name": "EG_TargetQuantity_Settings",
                 "source": "EG.TargetQuantity (Settings)",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "missing_tokens": ["NaN"]
               },
               {
                 "name": "EG_TotalQuantity_Settings",
                 "source": "EG.TotalQuantity (Settings)",
                 "roles": ["abundance"],
-                "missing_values": ["<=0"]
+                "missing_values": ["<=0"],
+                "missing_tokens": ["NaN"]
               },
               {"name": "EG_UsedForPeptideQuantity", "source": "EG.UsedForPeptideQuantity"},
               {
@@ -315,6 +318,7 @@
                 "source": "PG.Quantity",
                 "roles": ["abundance"],
                 "missing_values": ["<=0"],
+                "missing_tokens": ["NaN"],
                 "note": "Protein-group quantity from precursors under the run's Cross-Run Normalization setting. The protein quantity method selects aggregation, such as top-N mean or MaxLFQ"
               },
               {"name": "PG_Cscore_Run_Wise", "source": "PG.Cscore (Run-Wise)"},

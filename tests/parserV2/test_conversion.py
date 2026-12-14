@@ -710,6 +710,35 @@ def test_spectronaut_v21_selects_its_dedicated_rule() -> None:
     assert _selected_documents(parameters, data) == {pair.parser_v2_path}
 
 
+def test_spectronaut_nan_quantities_read_as_missing(tmp_path: Path) -> None:
+    """Spectronaut writes ``NaN`` for a quantity it did not measure; the rules declare it missing."""
+    key = "spectronaut/v21"
+    source = committed_sample(key)
+    folder = committed_dir(key)
+    assert source is not None
+    assert folder is not None
+    report = pl.read_csv(source, separator="\t", infer_schema=False)
+    report = report.with_columns(
+        pl.when(pl.int_range(pl.len()) == 0)
+        .then(pl.lit("NaN"))
+        .otherwise(pl.col("FG.Quantity"))
+        .alias("FG.Quantity")
+    )
+    path = tmp_path / "report.tsv"
+    report.write_csv(path, separator="\t")
+    compiler = ParseRuleCompiler.detect(
+        path,
+        folder / "param_0..txt",
+        software="spectronaut",
+        requested_levels=("peptidoform_ion",),
+    )
+    layer = compiler.compile().parse().levels["peptidoform_ion"].layers["FG_Quantity"].wide()
+    values = pl.concat([layer[name] for name, dtype in layer.schema.items() if dtype.is_float()])
+
+    assert values.is_nan().sum() == 0
+    assert values.null_count() > 0
+
+
 def test_source_only_rule_recognition_never_inspects_data_rows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
