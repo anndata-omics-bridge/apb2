@@ -2,6 +2,12 @@
 
 The closest `AGENTS.md` wins. Explicit user instructions override this file.
 
+## Testing on the Mac and on 39
+
+Local tests on the Mac may use uncommitted changes. 39 is our CI host. Commit and push all required repositories first. Build Docker from those revisions on 39 or in remote CI, verify the digest and source revisions, then deploy that image on 39. Test only inside the deployed image. Never copy local code, builds or images to 39. Record the digest, revisions and workflow with the results.
+
+Use the explicit `pb_custom_entrapment` rule for four-column q-value uploads without parameters. Keep it out of the quantification rule lists. Custom quantification uses `pb_custom`.
+
 ## Verified commands
 
 | Task | Command |
