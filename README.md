@@ -191,7 +191,9 @@ The result-representation schema, for the `.apb.json` sidecar, is regenerated th
 uv run python -c 'from apb2.parserV2.parse_quant.io.representation_schema import write_representation_schema; write_representation_schema()'
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report problems, add a vendor format and open a pull request. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+## Help and contributions
+
+Witold Wolski maintains APB2. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb2/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb2/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb2/blob/main/CODE_OF_CONDUCT.md).
 
 ## Citation
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented how to request support. Pull requests now test the installed wheel outside the checkout.
+
 - **Spectronaut** — A quantity Spectronaut reports as `NaN` (`FG.Quantity`, `EG.TargetQuantity (Settings)`, `EG.TotalQuantity (Settings)`, `PG.Quantity`) is missing; before, it was stored as a floating-point NaN. Reconvert Spectronaut reports
 - Added `pb_custom_entrapment` for ProteoBench’s four-column Custom entrapment uploads. Use `pb_custom` for quantification.
 

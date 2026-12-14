@@ -187,3 +187,7 @@ The repository [README](https://github.com/anndata-omics-bridge/apb2#readme) giv
 project overview. The [converter architecture](architecture_converter.md) and
 [sample-annotation architecture](architecture_annotation.md) record the design and dependency
 rules.
+
+## Help and contributions
+
+Witold Wolski maintains APB2. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb2/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb2/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb2/blob/main/CODE_OF_CONDUCT.md).

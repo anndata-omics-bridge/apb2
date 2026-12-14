@@ -2,9 +2,11 @@
 
 Bug reports, new vendor formats and fixes are welcome. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
-## Report a problem
+## Ask for help or report a problem
 
-Open an [issue](https://github.com/anndata-omics-bridge/apb2/issues) with:
+Use [APB2 issues](https://github.com/anndata-omics-bridge/apb2/issues) for usage questions and bug reports. For help with a conversion, describe the input format, the result you need and what you tried. For conduct concerns, use the private address in the [code of conduct](CODE_OF_CONDUCT.md).
+
+For a bug, include the following details.
 
 - the output of `apb2 --version`
 - the software and version that wrote the vendor file
@@ -34,7 +36,7 @@ Most format support is a rule document, not code. [Add a vendor format](docs/add
 
 - Keep one change per pull request and keep commits small and focused
 - Add or update tests for the behaviour you change
-- Run `make check` and fix everything it reports
+- Run `make check-full` before pushing. Like CI on each pull request, it also installs the wheel without extras outside the checkout, loads the packaged DIA rules and checks the CLI version
 - Add a line to [CHANGES.md](CHANGES.md) under today's date; mark changes that alter existing output **Breaking**
 - Annotate every function fully and write Google-style docstrings for public functions and classes
 - Other code imports apb2 only through `apb2.api`; open an issue before adding to or changing what it exports

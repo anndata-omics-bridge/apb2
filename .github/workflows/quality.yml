@@ -31,7 +31,7 @@ jobs:
         run: uv sync --group dev --all-extras
 
       - name: Run quality gates
-        run: make check
+        run: make check-full
 
       - name: Report coverage
         run: .venv/bin/coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"

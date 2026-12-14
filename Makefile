@@ -65,8 +65,9 @@ check-full: check  ## Before pushing, validate both distributions and try the wh
 	version=$$(uv version --short); \
 	wheel="dist/apb2-$$version-py3-none-any.whl"; \
 	$(VENV_BIN)/twine check --strict "$$wheel" "dist/apb2-$$version.tar.gz"; \
-	uv run --isolated --no-project --python $(VENV_BIN)/python --with "$$wheel" \
-		sh -ec 'python -I -c "import apb2.api; print(apb2.api.__file__)"; \
+	cd "$${TMPDIR:-/tmp}"; \
+	uv run --isolated --no-project --python "$(CURDIR)/$(VENV_BIN)/python" --with "$(CURDIR)/$$wheel" \
+		sh -ec 'python -I -c "from apb2.api import get_rules; assert get_rules(\"DIA\")"; \
 			actual=$$(apb2 --version); echo "apb2 $$actual (expected $$1)"; \
 			test "$$actual" = "$$1"' sh "$$version"
 
