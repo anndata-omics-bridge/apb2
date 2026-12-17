@@ -66,6 +66,7 @@ class CommonSettings(_VendorModel):
     precursor_mass_tolerance: str = Field(alias="PrecursorMassTolerance")
     product_mass_tolerance: str = Field(alias="ProductMassTolerance")
     q_value_threshold: float = Field(alias="QValueThreshold")
+    use_provided_precursor_info: bool = Field(default=True, alias="UseProvidedPrecursorInfo")
     digestion: DigestionSettings = Field(alias="DigestionParams")
     precursor_deconvolution: PrecursorDeconvolutionSettings = Field(
         alias="PrecursorDeconvolutionParameters"
@@ -188,6 +189,13 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
     search = settings_file.settings.search
     digestion = common.digestion
     precursor = common.precursor_deconvolution
+    # With UseProvidedPrecursorInfo (MetaMorpheus's default), the scan header's charge is searched
+    # too, unbounded by the deconvolution range, so the searched charge range is not known.
+    if common.use_provided_precursor_info:
+        min_charge, max_charge = None, None
+    else:
+        min_charge = precursor.min_assumed_charge_state
+        max_charge = precursor.max_assumed_charge_state
 
     return Parameters(
         software_name="MetaMorpheus",
@@ -206,8 +214,8 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
         min_peptide_length=digestion.min_peptide_length,
         max_peptide_length=digestion.max_peptide_length,
         max_mods=digestion.max_mods_for_peptide,
-        min_precursor_charge=precursor.min_assumed_charge_state,
-        max_precursor_charge=precursor.max_assumed_charge_state,
+        min_precursor_charge=min_charge,
+        max_precursor_charge=max_charge,
         enable_match_between_runs=search.match_between_runs,
         quantification_method="FlashLFQ",
         protein_inference="Parsimony" if search.do_parsimony else None,

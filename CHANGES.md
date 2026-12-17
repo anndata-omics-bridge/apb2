@@ -6,6 +6,7 @@
 
 - **Spectronaut** — A quantity Spectronaut reports as `NaN` (`FG.Quantity`, `EG.TargetQuantity (Settings)`, `EG.TotalQuantity (Settings)`, `PG.Quantity`) is missing; before, it was stored as a floating-point NaN. Reconvert Spectronaut reports
 - Added `pb_custom_entrapment` for ProteoBench’s four-column Custom entrapment uploads. Use `pb_custom` for quantification.
+- MetaMorpheus parameters: with `UseProvidedPrecursorInfo` on, MetaMorpheus's default, `min_precursor_charge` and `max_precursor_charge` are left empty instead of taking the deconvolution range. MetaMorpheus also searches the scan header's charge, which that range does not bound. With it off, they keep `MinAssumedChargeState` and `MaxAssumedChargeState`
 
 ## 2026-12-13, release 0.1.5
 
