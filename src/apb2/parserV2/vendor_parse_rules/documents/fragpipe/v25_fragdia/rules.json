@@ -1,0 +1,162 @@
+{
+  "schema_version": "0.11",
+  "file_version": "1",
+  "software_name": "FragPipe",
+  "software_version_pattern": "^25\\.",
+  "hierarchy": "lfq",
+  "parameter_file": "required",
+  "tables": [
+    {
+      "input": {"shape": "wide", "extensions": [".tsv"]},
+      "base": {
+        "defaults": {
+          "var": {"type": "string", "required": true, "per_feature": "first"},
+          "layers": {"encoding_mode": "numeric", "type": "number", "required": false}
+        },
+        "sample_pattern": "(?P<sample>.+)"
+      },
+      "levels": {
+        "peptidoform_ion": {
+          "axis": {"obs_keys": ["sample"], "var_keys": ["ProForma_ion"]},
+          "measurements": {
+            "primary_layer": "Intensity",
+            "repeated_cells": {"mode": "error"},
+            "layers": [
+              {
+                "name": "Intensity",
+                "source": "{sample} Intensity",
+                "roles": ["abundance"],
+                "missing_values": ["<=0"],
+                "note": "Blank on decoy rows, which FragDIA does not quantify"
+              },
+              {
+                "name": "Apex_Retention_Time",
+                "source": "{sample} Apex Retention Time",
+                "note": "Time of the precursor apex in the run, in seconds"
+              },
+              {
+                "name": "Retention_Time_Start",
+                "source": "{sample} Retention Time Start",
+                "note": "Start of precursor elution in the run, in seconds"
+              },
+              {
+                "name": "Retention_Time_End",
+                "source": "{sample} Retention Time End",
+                "note": "End of precursor elution in the run, in seconds"
+              },
+              {
+                "name": "Apex_Ion_Mobility",
+                "source": "{sample} Apex Ion Mobility",
+                "note": "Written only for runs with ion mobility"
+              }
+            ]
+          },
+          "columns": {
+            "var": [
+              {"name": "Peptide_Sequence", "source": "Peptide Sequence"},
+              {"name": "Modified_Sequence", "source": "Modified Sequence"},
+              {"name": "Prev_AA", "source": "Prev AA"},
+              {"name": "Next_AA", "source": "Next AA"},
+              {"name": "Start", "source": "Start", "type": "integer"},
+              {"name": "End", "source": "End", "type": "integer"},
+              {"name": "Peptide_Length", "source": "Peptide Length", "type": "integer"},
+              {"name": "M_Z", "source": "M/Z", "type": "number"},
+              {"name": "Charge", "source": "Charge", "type": "integer"},
+              {"name": "Assigned_Modifications", "source": "Assigned Modifications"},
+              {
+                "name": "Protein",
+                "source": "Protein",
+                "inputs": ["Protein", "Mapped_Proteins"],
+                "how": "join_nonempty",
+                "separator": ";",
+                "roles": ["fasta_accessions"],
+                "note": "The lead protein of the precursor's protein group and all mapped proteins"
+              },
+              {"name": "Mapped_Proteins", "source": "Mapped Proteins"},
+              {"name": "Protein_ID", "source": "Protein ID"},
+              {"name": "Entry_Name", "source": "Entry Name"},
+              {"name": "Gene", "source": "Gene"},
+              {"name": "Protein_Description", "source": "Protein Description"},
+              {"name": "Mapped_Genes", "source": "Mapped Genes"},
+              {
+                "name": "Is_Decoy",
+                "source": "Is Decoy",
+                "type": "boolean",
+                "required": false,
+                "note": "Written only when FragDIA reports decoys (fragdia.report-decoys)"
+              },
+              {
+                "name": "Global_Precursor_Q_Value",
+                "source": "Global Precursor Q Value",
+                "type": "number",
+                "note": "Experiment-wide precursor q-value"
+              },
+              {
+                "name": "Global_Peptide_Q_Value",
+                "source": "Global Peptide Q Value",
+                "type": "number",
+                "required": false,
+                "note": "Experiment-wide peptide q-value"
+              },
+              {
+                "name": "Global_Protein_Q_Value",
+                "source": "Global Protein Q Value",
+                "type": "number",
+                "required": false,
+                "note": "Experiment-wide q-value of the precursor's protein group"
+              },
+              {
+                "name": "Library_Precursor_Q_Value",
+                "source": "Library Precursor Q Value",
+                "type": "number",
+                "required": false,
+                "note": "Experiment-wide precursor q-value of the first pass of a two-pass search, which forms the library the second pass searches"
+              },
+              {
+                "name": "ProForma_peptidoform",
+                "inputs": ["Modified_Sequence"],
+                "how": "proforma_sequence",
+                "case_sensitive": false,
+                "unknown_policy": "preserve"
+              },
+              {
+                "name": "ProForma_peptide",
+                "inputs": ["Modified_Sequence"],
+                "how": "stripped_sequence"
+              },
+              {
+                "name": "ProForma_ion",
+                "inputs": ["ProForma_peptidoform", "Charge"],
+                "how": "proforma_ion"
+              },
+              {"name": "apb_Decoy", "inputs": ["Is_Decoy"], "how": "decoy", "equals": "true"},
+              {
+                "name": "apb_Contaminant",
+                "inputs": ["Protein"],
+                "how": "contaminant",
+                "prefix": "contam_",
+                "separator": ","
+              }
+            ]
+          },
+          "sequence_syntax": {
+            "vendor_sequence": {
+              "parser": "token_regex",
+              "token_pattern": "^n[(\\[](?P<nterm>[^()\\[\\]]+)[)\\]]|c[(\\[](?P<cterm>[^()\\[\\]]+)[)\\]]$|[(\\[](?P<residue>[^()\\[\\]]+)[)\\]]",
+              "token_position": "after_residue"
+            }
+          },
+          "modification_map": {
+            "UniMod:1": "UNIMOD:1",
+            "UniMod:4": "UNIMOD:4",
+            "UniMod:35": "UNIMOD:35",
+            "UniMod:21": "UNIMOD:21",
+            "UniMod:121": "UNIMOD:121",
+            "UniMod:28": "UNIMOD:28",
+            "UniMod:27": "UNIMOD:27"
+          }
+        }
+      }
+    }
+  ]
+}

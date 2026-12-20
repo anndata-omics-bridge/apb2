@@ -604,6 +604,9 @@ def test_protein_assignment_names_the_group_not_its_accessions(
         pytest.param("sage", "peptidoform", True, "proteins", id="sage-peptidoform"),
         pytest.param("fragpipe", "peptidoform_ion", None, "Protein", id="fragpipe-ion"),
         pytest.param("fragpipe", "peptidoform", None, "Protein", id="fragpipe-peptidoform"),
+        pytest.param(
+            "fragpipe/v25_fragdia", "peptidoform_ion", None, "Protein", id="fragpipe-fragdia-ion"
+        ),
         pytest.param("peaks", "peptidoform_ion", None, "Accession", id="peaks-ion"),
         pytest.param("i2masschroq", "peptidoform_ion", None, "proteins", id="i2masschroq-ion"),
         pytest.param("pb_custom", "peptidoform_ion", None, "Proteins", id="pb-custom-ion"),
@@ -1915,9 +1918,9 @@ def test_both_rule_shapes_are_represented_by_the_packaged_generation() -> None:
     ]
 
     assert sum(isinstance(rule, LongRule) for rule in shapes) == 28
-    assert sum(isinstance(rule, WideRule) for rule in shapes) == 16
+    assert sum(isinstance(rule, WideRule) for rule in shapes) == 17
     modes = [rule.measurements.repeated_cells.mode for rule in shapes]
-    assert modes.count("error") == 22
+    assert modes.count("error") == 23
     assert modes.count("same") == 18
     assert modes.count("keep_best") == 4
     assert modes.count("sum") == 0

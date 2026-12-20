@@ -1,0 +1,45 @@
+Peptide Sequence
+Modified Sequence
+Prev AA
+Next AA
+Start
+End
+Peptide Length
+M/Z
+Charge
+Assigned Modifications
+Protein
+Protein ID
+Entry Name
+Gene
+Protein Description
+Mapped Genes
+Mapped Proteins
+Global Precursor Q Value
+Global Peptide Q Value
+Global Protein Q Value
+Library Precursor Q Value
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP1 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP2 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP3 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP3 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP1 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP2 Apex Retention Time
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP1 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP2 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP3 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP3 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP1 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP2 Retention Time Start
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP1 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP2 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP3 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP3 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP1 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP2 Retention Time End
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP1 Intensity
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP2 Intensity
+LFQ_Astral_DIA_15min_50ng_Condition_B_REP3 Intensity
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP3 Intensity
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP1 Intensity
+LFQ_Astral_DIA_15min_50ng_Condition_A_REP2 Intensity
