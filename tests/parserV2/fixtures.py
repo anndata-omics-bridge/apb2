@@ -54,6 +54,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 """Committed per-rule artifacts: header snapshot, ~500-row sample, conversion expectations."""
 
 TABLE_FIXTURES: dict[tuple[str, QuantificationLevel], str] = {
+    ("fragpipe", "peptidoform"): "fragpipe_modified_peptide",
     ("maxquant_wide", "peptidoform_ion"): "maxquant",
     ("maxquant_wide", "peptidoform"): "maxquant_modificationspecificpeptides",
     ("maxquant_wide", "peptide"): "maxquant_peptides",

@@ -1,8 +1,8 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "7",
   "software_name": "FragPipe",
-  "software_version_pattern": "^2[23]\\.",
+  "software_version_pattern": "^2[2-5]\\.",
   "hierarchy": "lfq",
   "parameter_file": "required",
   "tables": [
@@ -17,6 +17,7 @@
       },
       "levels": {
         "peptidoform_ion": {
+          "forbidden_columns": ["Global Precursor Q Value"],
           "axis": {"obs_keys": ["sample"], "var_keys": ["ProForma_ion"]},
           "measurements": {
             "primary_layer": "Intensity",
@@ -108,6 +109,115 @@
                 "name": "ProForma_ion",
                 "inputs": ["ProForma_peptidoform", "Charge"],
                 "how": "proforma_ion"
+              },
+              {
+                "name": "apb_Decoy",
+                "inputs": ["Protein"],
+                "how": "decoy",
+                "prefix": "rev_",
+                "separator": ","
+              },
+              {
+                "name": "apb_Contaminant",
+                "inputs": ["Protein"],
+                "how": "contaminant",
+                "prefix": "contam_",
+                "separator": ","
+              }
+            ]
+          },
+          "sequence_syntax": {
+            "vendor_sequence": {
+              "parser": "token_regex",
+              "token_pattern": "^n\\[(?P<nterm>[^\\]]+)\\]|c\\[(?P<cterm>[^\\]]+)\\]$|\\[(?P<residue>[^\\]]+)\\]",
+              "token_position": "after_residue"
+            }
+          },
+          "modification_map": {
+            "57.0215": "UNIMOD:4",
+            "15.9949": "UNIMOD:35",
+            "42.0106": "UNIMOD:1",
+            "-17.026548": "UNIMOD:28",
+            "-18.010565": "UNIMOD:27"
+          }
+        }
+      }
+    },
+    {
+      "input": {"shape": "wide", "extensions": [".tsv"]},
+      "base": {
+        "defaults": {
+          "var": {"type": "string", "required": true, "per_feature": "first"},
+          "layers": {"encoding_mode": "numeric", "type": "number", "required": false}
+        },
+        "sample_pattern": "(?P<sample>.+?)(?:_[12])?"
+      },
+      "levels": {
+        "peptidoform": {
+          "axis": {"obs_keys": ["sample"], "var_keys": ["ProForma_peptidoform"]},
+          "measurements": {
+            "primary_layer": "Intensity",
+            "sample_layer": "Spectral_Count",
+            "repeated_cells": {"mode": "error"},
+            "layers": [
+              {
+                "name": "Intensity",
+                "source": "{sample} Intensity",
+                "roles": ["abundance"],
+                "missing_values": ["<=0"]
+              },
+              {
+                "name": "MaxLFQ_Intensity",
+                "source": "{sample} MaxLFQ Intensity",
+                "roles": ["abundance"],
+                "missing_values": ["<=0"]
+              },
+              {"name": "Spectral_Count", "source": "{sample} Spectral Count", "type": "integer"},
+              {
+                "name": "Match_Type",
+                "source": "{sample} Match Type",
+                "encoding_mode": "factor",
+                "categories": {"unmatched": 0, "MS/MS": 1, "MBR": 2}
+              }
+            ]
+          },
+          "columns": {
+            "var": [
+              {"name": "Peptide_Sequence", "source": "Peptide Sequence"},
+              {"name": "Modified_Sequence", "source": "Modified Sequence"},
+              {"name": "Prev_AA", "source": "Prev AA"},
+              {"name": "Next_AA", "source": "Next AA"},
+              {"name": "Start", "source": "Start", "type": "integer"},
+              {"name": "End", "source": "End", "type": "integer"},
+              {"name": "Peptide_Length", "source": "Peptide Length", "type": "integer"},
+              {"name": "Charges", "source": "Charges"},
+              {"name": "Assigned_Modifications", "source": "Assigned Modifications"},
+              {
+                "name": "Protein",
+                "source": "Protein",
+                "inputs": ["Protein", "Mapped_Proteins"],
+                "how": "join_nonempty",
+                "separator": ";",
+                "roles": ["fasta_accessions"],
+                "note": "The peptide's protein and all mapped proteins, without an inferred group"
+              },
+              {"name": "Mapped_Proteins", "source": "Mapped Proteins"},
+              {"name": "Protein_ID", "source": "Protein ID"},
+              {"name": "Entry_Name", "source": "Entry Name"},
+              {"name": "Gene", "source": "Gene"},
+              {"name": "Protein_Description", "source": "Protein Description"},
+              {"name": "Mapped_Genes", "source": "Mapped Genes"},
+              {
+                "name": "ProForma_peptidoform",
+                "inputs": ["Modified_Sequence"],
+                "how": "proforma_sequence",
+                "case_sensitive": false,
+                "unknown_policy": "preserve"
+              },
+              {
+                "name": "ProForma_peptide",
+                "inputs": ["Modified_Sequence"],
+                "how": "stripped_sequence"
               },
               {
                 "name": "apb_Decoy",
