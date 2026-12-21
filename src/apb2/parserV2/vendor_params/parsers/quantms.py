@@ -17,6 +17,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     homogenize_paren_mods,
     load_yaml,
     modifications,
@@ -165,4 +166,8 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
         max_mods=settings.max_mods,
         protein_inference=settings.protein_inference_method,
         quantification_method=settings.quantification_method,
+        # The msstats_in Intensity is never normalized: ProteomicsLFQ skips normalization when it
+        # writes MSstats output, `normalize` reaches only the TMT ProteinQuantifier, and DIA-NN
+        # output is converted from the raw Precursor.Quantity.
+        abundance_normalization_ions=NO_NORMALIZATION,
     )

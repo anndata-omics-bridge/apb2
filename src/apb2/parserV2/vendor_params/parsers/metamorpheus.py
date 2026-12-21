@@ -18,6 +18,7 @@ from apb2.parserV2.search_parameters.model import (
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     modifications,
+    normalization_switch,
     number,
     read_text,
     tolerance_unit,
@@ -219,6 +220,6 @@ def extract_params(file_a: _Source, file_b: _Source) -> Parameters:
         enable_match_between_runs=search.match_between_runs,
         quantification_method="FlashLFQ",
         protein_inference="Parsimony" if search.do_parsimony else None,
-        abundance_normalization_ions=search.normalize,
+        abundance_normalization_ions=normalization_switch(search.normalize),
         ident_fdr_psm=common.q_value_threshold,
     )

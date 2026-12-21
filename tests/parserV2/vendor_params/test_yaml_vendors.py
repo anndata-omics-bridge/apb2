@@ -54,7 +54,13 @@ def test_alphapept_matches_proteobench(yaml_name: str) -> None:
     _compare(
         params,
         csv_path,
-        extra=("ident_fdr_psm", "ident_fdr_protein", "fixed_mods", "variable_mods"),
+        extra=(
+            "ident_fdr_psm",
+            "ident_fdr_protein",
+            "fixed_mods",
+            "variable_mods",
+            "abundance_normalization_ions",
+        ),
     )
 
 

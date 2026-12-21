@@ -14,6 +14,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     homogenize_paren_mods,
     modifications,
     number,
@@ -291,6 +292,9 @@ def extract_params(
         ident_fdr_psm=number(_field(document, "peptideFdr"), "MaxQuant", "peptideFdr"),
         ident_fdr_protein=number(_field(document, "proteinFdr"), "MaxQuant", "proteinFdr"),
         enable_match_between_runs=_field(document, "matchBetweenRuns").lower() == "true",
+        # The primary layer is evidence.txt "Intensity", which MaxLFQ normalization
+        # (lfqNormType / lfqSkipNorm) never changes: that only touches "LFQ intensity" columns.
+        abundance_normalization_ions=NO_NORMALIZATION,
         precursor_mass_tolerance=precursor_tolerance,
         fragment_mass_tolerance=fragment_tolerance,
         enzyme=_optional_group_entry(document, "enzymes", "string"),

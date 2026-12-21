@@ -135,3 +135,15 @@ def test_a_missing_or_malformed_field_is_a_params_error(content: bytes, message:
     """An input error, not a KeyError or ValueError escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(io.BytesIO(content))
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [("median.RT", "median.RT"), ("no.norm", "No normalization")],
+)
+def test_the_mcqr_normalization_of_the_exported_area_is_reported(
+    method: str, expected: str
+) -> None:
+    content = _xtandem_with("mcqr_normalization_method", method)
+
+    assert extract_params(io.BytesIO(content)).abundance_normalization_ions == expected

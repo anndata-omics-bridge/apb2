@@ -18,6 +18,8 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
+    diann_normalization,
     mapped_modifications,
     number,
     read_lines,
@@ -401,9 +403,7 @@ def _from_cmdline(cmd_dict: dict[str, _CommandValue]) -> DiannParameterData:
         "quantification_method": _quantification_strategy(cmd_dict),
         "protein_inference": _protein_inference(cmd_dict),
         "predictors_library": _predictors_library(cmd_dict),
-        "abundance_normalization_ions": (
-            "None" if "no-norm" in cmd_dict else "Cross-run normalization"
-        ),
+        "abundance_normalization_ions": diann_normalization(cmd_dict),
         "enzyme": _digestion_enzyme(cmd_dict),
     }
     reanalyse = _flag(cmd_dict, "reanalyse")
@@ -475,7 +475,7 @@ def _from_cfg(lines: list[str]) -> DiannParameterData:
         "max_precursor_mz": _cfg_number(lines, _MAX_MZ_PREC, "max precursor m/z"),
     }
     if re.search(_NORMALISATION_DISABLED, "".join(lines)):
-        out["abundance_normalization_ions"] = "None"
+        out["abundance_normalization_ions"] = NO_NORMALIZATION
     inference = _extract_with_regex(lines, _PROTEIN_INFERENCE)
     out["protein_inference"] = (
         "Genes" if inference is None else _PROT_INF_MAP.get(inference, "Genes")

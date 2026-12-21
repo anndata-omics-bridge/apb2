@@ -39,6 +39,7 @@ def test_metamorpheus_matches_proteobench() -> None:
         "enable_match_between_runs",
         "quantification_method",
         "ident_fdr_psm",
+        "abundance_normalization_ions",
     ]
     mismatches = proteobench_params.compare(params, expected, fields)
     assert not mismatches, "; ".join(mismatches)

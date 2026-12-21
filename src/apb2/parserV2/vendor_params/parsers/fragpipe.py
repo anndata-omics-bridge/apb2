@@ -17,8 +17,10 @@ from apb2.parserV2.search_parameters.model import (
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     MassModificationMatch,
+    diann_normalization,
     lookup_mass_mod,
     modifications,
+    normalization_switch,
     number,
     read_text,
     symmetric_tolerance,
@@ -124,6 +126,7 @@ class Quantification:
 
     match_between_runs: bool
     method: str | None
+    normalization: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -352,7 +355,11 @@ def _workflow_identification(values: WorkflowValues, uses_diann: bool) -> Identi
 def _workflow_quantification(values: WorkflowValues, uses_diann: bool) -> Quantification | None:
     """Read the workflow's quantification stage, or ``None`` when it declares none."""
     if values["quantitation.run-label-free-quant"] == "true":
-        return Quantification(match_between_runs=bool(values.integer("ionquant.mbr")), method=None)
+        return Quantification(
+            match_between_runs=bool(values.integer("ionquant.mbr")),
+            method=None,
+            normalization=normalization_switch(values["ionquant.normalization"] != "0"),
+        )
     if not uses_diann:
         return None
     options = values.get("diann.fragpipe.cmd-opts", values.get("diann.cmd-opts", ""))
@@ -365,6 +372,7 @@ def _workflow_quantification(values: WorkflowValues, uses_diann: bool) -> Quanti
     return Quantification(
         match_between_runs="--reanalyse" in options,
         method=_DIANN_QUANT[strategy],
+        normalization=diann_normalization(token.removeprefix("--") for token in options.split()),
     )
 
 
@@ -436,6 +444,9 @@ def extract_params(source: Path | IO[bytes] | IO[str] | BytesIO) -> Parameters:
             None if quantification is None else quantification.match_between_runs
         ),
         quantification_method=None if quantification is None else quantification.method,
+        abundance_normalization_ions=(
+            None if quantification is None else quantification.normalization
+        ),
         min_precursor_charge=charge_range.minimum,
         max_precursor_charge=charge_range.maximum,
         # The lightest peptide at the highest charge, which needs an upper charge bound.

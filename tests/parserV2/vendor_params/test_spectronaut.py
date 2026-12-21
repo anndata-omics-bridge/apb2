@@ -254,3 +254,12 @@ def test_spectronaut_21_without_pulsar_tolerances() -> None:
     params = extract_params(paths[0])
     assert params.precursor_mass_tolerance is None
     assert params.fragment_mass_tolerance is None
+
+
+def test_spectronaut_reports_disabled_cross_run_normalization() -> None:
+    """A run without cross-run normalization says so, rather than naming the unused strategy."""
+    text = (PROTEOBENCH_PARAMS / "Spectronaut_static.txt").read_text(encoding="utf-8")
+    disabled = text.replace("Cross-Run Normalization:\tTrue", "Cross-Run Normalization:\tFalse")
+    assert disabled != text
+
+    assert extract_params(StringIO(disabled)).abundance_normalization_ions == "No normalization"

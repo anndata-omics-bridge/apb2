@@ -53,6 +53,7 @@ def test_fragpipe_matches_proteobench(workflow_name: str) -> None:
         "enable_match_between_runs",
         "min_precursor_charge",
         "protein_inference",
+        "abundance_normalization_ions",
     ]
     mismatches = proteobench_params.compare(params, expected, fields)
     assert not mismatches, f"{workflow_name}: " + "; ".join(mismatches)

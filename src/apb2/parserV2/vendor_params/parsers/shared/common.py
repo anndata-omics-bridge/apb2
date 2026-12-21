@@ -101,6 +101,38 @@ def number(text: str, software: str, field: str) -> float:
         raise ParamsError(f"{software} {field} must be a number, not {text!r}") from error
 
 
+# Normalization labels shared with ProteoBench. Explicitly disabled normalization needs its own
+# label: "None" is a missing-value spelling, so it would read as "not reported".
+NO_NORMALIZATION = "No normalization"
+NORMALIZATION_ENABLED = "Normalization enabled"
+"""For a tool whose normalization is an on/off switch with no method to name."""
+
+
+def normalization_switch(enabled: bool) -> str:
+    """Label an on/off normalization setting."""
+    return NORMALIZATION_ENABLED if enabled else NO_NORMALIZATION
+
+
+def diann_normalization(options: Iterable[str]) -> str:
+    """Name the normalization DIA-NN applied, from its command-line options without dashes.
+
+    DIA-NN and FragPipe's DIA-NN step share these flags; without one, DIA-NN applies its
+    default RT-dependent normalization. Flags can be combined; the most restrictive wins, so
+    ``--no-norm`` overrides the others.
+    """
+    flags = set(options)
+    if "no-norm" in flags:
+        return NO_NORMALIZATION
+    if "global-norm" in flags:
+        return "Global normalization"
+    if "no-rt-norm" in flags:
+        # DIA-NN documents only that this disables the RT-dependent step, not what replaces it.
+        return "No RT-dependent normalization"
+    if "sig-norm" in flags:
+        return "RT & signal-dep. normalization"
+    return "RT-dependent normalization"
+
+
 def read_lines(source: Source, *, strip: bool = False) -> list[str]:
     """Read *source* into a list of lines, optionally stripping each line."""
     lines = read_text(source).splitlines()
