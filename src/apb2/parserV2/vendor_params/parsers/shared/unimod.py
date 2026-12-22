@@ -121,6 +121,7 @@ class UnimodRegistry:
         mass_delta: float,
         *,
         tolerance: float = 0.001,
+        residue: str | None = None,
     ) -> UnimodMatch | UnrecognizedUnimodMass:
         """Find one canonical modification by monoisotopic mass within tolerance.
 
@@ -129,9 +130,13 @@ class UnimodRegistry:
         (any N-terminus). Any other ambiguous match raises because silently choosing one identity
         would corrupt the search-parameter record.
 
+        With ``residue``, only entries targeting that residue or a whole terminus qualify, and the
+        residue's own entry wins: Q at -17.0265 is Gln->pyro-Glu, C is Ammonia-loss.
+
         Args:
             mass_delta: Monoisotopic mass delta to match.
             tolerance: Maximum absolute difference in daltons.
+            residue: The modified residue, when the vendor states one.
 
         Returns:
             A canonical match or an explicit unrecognized-mass result.
@@ -152,6 +157,9 @@ class UnimodRegistry:
                 abs_tol=tolerance,
             )
         ]
+        if residue is not None:
+            own = [entry for entry in matches if residue in entry.target]
+            matches = own or [entry for entry in matches if set(entry.target) <= _TERMINUS_TARGETS]
         residue_entries = [entry for entry in matches if not set(entry.target) <= _TERMINUS_TARGETS]
         if len(matches) > 1 and len(residue_entries) == 1:
             return UnimodMatch(residue_entries[0])
