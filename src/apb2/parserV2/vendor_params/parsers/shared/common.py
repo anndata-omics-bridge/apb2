@@ -222,8 +222,7 @@ def homogenize_paren_mods(mod: str, mapping: Mapping[str, str]) -> list[str]:
 
     ``Carbamidomethyl (C)`` -> ``["C[Carbamidomethyl]"]``;
     ``Phospho (STY)`` -> ``["S[Phospho]", "T[Phospho]", "Y[Phospho]"]``;
-    ``Acetyl (Protein N-term)`` -> ``["Protein N-term[Acetyl]"]``;
-    ``Acetyl (Any N-term)`` -> ``["N-term[Acetyl]"]``. A multi-letter residue spec
+    ``Acetyl (Protein N-term)`` -> ``["Protein N-term[Acetyl]"]``. A multi-letter residue spec
     is one vendor entry naming several modifications, so it expands to one token each — hence
     a list, rather than a string the caller would have to split on a separator that also
     separates unrelated entries. Tokens without a parenthesized residue spec fall back to
@@ -234,7 +233,7 @@ def homogenize_paren_mods(mod: str, mapping: Mapping[str, str]) -> list[str]:
     if idx == -1:
         return [mapping.get(mod, mod)]
     name = mod[:idx].strip()
-    residues = re.sub(r"^Any ([NC]-term)", r"\1", mod[idx + 1 :].rstrip(")").strip())
+    residues = mod[idx + 1 :].rstrip(")").strip()
     if "n-term" in residues.lower() or "c-term" in residues.lower():
         return [f"{residues}[{name}]"]
     return [f"{aa}[{name}]" for aa in residues]

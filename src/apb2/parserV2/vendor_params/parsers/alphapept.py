@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import IO
 
@@ -21,9 +20,11 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     tolerance_unit,
 )
 
-_PREFIX_NAMES = {"ox": "Oxidation", "c": "Carbamidomethyl", "a": "Acetyl"}
-"""AlphaPept's lowercase modification prefixes, as its result sequences also write them."""
-_MOD_RE = re.compile(r"([a-z]+)([<>]?)([A-Z^])")
+MODIFICATION_MAPPING = {
+    "cC": "C[Carbamidomethyl]",
+    "oxM": "M[Oxidation]",
+    "a<^": "N-term[Acetyl]",
+}
 
 
 class _AlphaPeptModel(BaseModel):
@@ -75,29 +76,12 @@ class _AlphaPeptDocument(_AlphaPeptModel):
     workflow: _Workflow
 
 
-def _map_modifications(
-    declared: list[str], mod_type: ModType, *, protein: bool = False
-) -> list[SearchedModification]:
-    """Resolve AlphaPept modification codes.
-
-    A code is a lowercase prefix and a residue (``oxM``, ``cC``). Terminal codes put ``<``
-    (N-term) or ``>`` (C-term) before the residue, which is ``^`` for any residue (``a<^``).
-    Protein-terminal codes carry no mark of their own: AlphaPept applies those in the
-    ``*_terminal_prot`` lists to the protein before digestion, so ``protein`` says so.
-    """
-    return modifications((_mod_token(code.strip(), protein) for code in declared), mod_type)
-
-
-def _mod_token(code: str, protein: bool) -> str:
-    match = _MOD_RE.fullmatch(code)
-    if match is None:
-        return code
-    prefix, terminus, residue = match.groups()
-    name = _PREFIX_NAMES.get(prefix, prefix)
-    if not terminus:
-        return f"{residue}[{name}]"
-    site = ("Protein " if protein else "") + ("N-term" if terminus == "<" else "C-term")
-    return f"{site}[{name}]" if residue == "^" else f"{site} {residue}[{name}]"
+def _map_modifications(declared: list[str], mod_type: ModType) -> list[SearchedModification]:
+    """Resolve validated AlphaPept modification names."""
+    return modifications(
+        (MODIFICATION_MAPPING.get(name.strip(), name.strip()) for name in declared),
+        mod_type,
+    )
 
 
 def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
@@ -121,12 +105,14 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         search_engine_version=summary.version,
         enzyme="Trypsin" if fasta.protease == "trypsin" else fasta.protease,
         allowed_miscleavages=fasta.n_missed_cleavages,
-        fixed_mods=_map_modifications(fasta.mods_fixed + fasta.mods_fixed_terminal, ModType.fixed)
-        + _map_modifications(fasta.mods_fixed_terminal_prot, ModType.fixed, protein=True),
+        fixed_mods=_map_modifications(
+            fasta.mods_fixed + fasta.mods_fixed_terminal + fasta.mods_fixed_terminal_prot,
+            ModType.fixed,
+        ),
         variable_mods=_map_modifications(
-            fasta.mods_variable + fasta.mods_variable_terminal, ModType.variable
-        )
-        + _map_modifications(fasta.mods_variable_terminal_prot, ModType.variable, protein=True),
+            fasta.mods_variable + fasta.mods_variable_terminal + fasta.mods_variable_terminal_prot,
+            ModType.variable,
+        ),
         max_mods=fasta.n_modifications_max,
         min_peptide_length=fasta.pep_length_min,
         max_peptide_length=fasta.pep_length_max,
