@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "6",
+  "file_version": "5",
   "software_name": "quantms",
   "software_version_pattern": "^v?1\\..*",
   "hierarchy": "lfq",
@@ -81,7 +81,7 @@
           "sequence_syntax": {
             "vendor_sequence": {
               "parser": "token_regex",
-              "token_pattern": "^\\((?P<nterm>(?:[^()]|\\([^()]*\\))+)\\)|\\((?P<residue>(?:[^()]|\\([^()]*\\))+)\\)",
+              "token_pattern": "^\\((?P<nterm>[^)]+)\\)|\\((?P<residue>[^)]+)\\)",
               "token_position": "after_residue"
             }
           },
