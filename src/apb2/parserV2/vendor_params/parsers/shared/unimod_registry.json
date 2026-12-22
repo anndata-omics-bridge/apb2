@@ -9,28 +9,12 @@
       "mass_delta": 42.010565
     },
     {
-      "accession": "UNIMOD:2",
-      "name": "Amidated",
-      "aliases": ["Amidation"],
-      "target": ["C-term"],
-      "position": "C-term",
-      "mass_delta": -0.984016
-    },
-    {
       "accession": "UNIMOD:4",
       "name": "Carbamidomethyl",
       "aliases": ["Carbamidomethylation"],
       "target": ["C"],
       "position": "Anywhere",
       "mass_delta": 57.021464
-    },
-    {
-      "accession": "UNIMOD:5",
-      "name": "Carbamyl",
-      "aliases": ["Carbamylation"],
-      "target": ["N-term", "K", "R", "C"],
-      "position": "Anywhere",
-      "mass_delta": 43.005814
     },
     {
       "accession": "UNIMOD:7",
@@ -90,13 +74,6 @@
       "target": ["N-term"],
       "position": "N-term",
       "mass_delta": -17.026549
-    },
-    {
-      "accession": "UNIMOD:765",
-      "name": "Met-loss",
-      "target": ["M"],
-      "position": "Protein N-term",
-      "mass_delta": -131.040485
     }
   ]
 }

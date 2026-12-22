@@ -18,7 +18,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
-    modifications,
+    mapped_modifications,
     number,
     read_lines,
     whole_number,
@@ -27,24 +27,30 @@ from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 _Source = Path | IO[bytes] | IO[str]
 
-_DESCRIPTIVE_TO_UNIMOD = {
-    "Carbamidomethyl (C)": "4",
-    "Cysteine carbamidomethylation": "4",
-    "Oxidation (M)": "35",
-    "Acetyl": "1",
+MODIFICATION_MAPPING = {
+    # Command-line short forms
+    "unimod4": "C[Carbamidomethyl]",
+    # Descriptive forms
+    "Carbamidomethyl (C)": "C[Carbamidomethyl]",
+    "Cysteine carbamidomethylation": "C[Carbamidomethyl]",
+    "Oxidation (M)": "M[Oxidation]",
+    "Acetyl": "N-term[Acetyl]",
+    # UniMod short forms (from cfg-extracted log text)
+    "UniMod:4": "C[Carbamidomethyl]",
+    "UniMod:35": "M[Oxidation]",
+    "UniMod:1": "N-term[Acetyl]",
+    "UniMod:21": "S[Phospho], T[Phospho], Y[Phospho]",
+    "UniMod:121": "K[GG]",
+    # UniMod full forms with slash separators (from command-line parsing)
+    "UniMod:35/15.994915/M": "M[Oxidation]",
+    "UniMod:1/42.010565/*n": "N-term[Acetyl]",
+    "UniMod:21/79.966331/STY": "STY[Phospho]",
+    "UniMod:121/114.042927/K": "K[GG]",
+    # UniMod full forms with comma separators (alternative notation)
+    "UniMod:1,42.010565,*n": "N-term[Acetyl]",
+    "UniMod:21,79.966331,STY": "STY[Phospho]",
+    "UniMod:121,114.042927,K": "K[GG]",
 }
-_UNIMOD_DEFAULT_SITE = {"4": "C", "35": "M", "1": "*n", "21": "STY", "121": "K"}
-"""Site for short forms (``unimod4``, ``UniMod:4``) that do not state one.
-
-Acetyl defaults to the protein N-term, as in the DIA-NN README example
-(``UniMod:1,42.010565,*n``).
-"""
-_SITE_MAP = {"*n": "Protein N-term", "n": "N-term"}
-"""DIA-NN terminus sites: ``n`` is the peptide N-term, ``*n`` the protein N-term."""
-_LOG_MOD_RE = re.compile(r"^(?P<name>.+?) with mass delta (?P<mass>\S+) at (?P<site>\S+)$")
-_UNIMOD_RE = re.compile(
-    r"^unimod:?(?P<accession>\d+)(?:[/,][^/,]*[/,](?P<site>.+))?$", re.IGNORECASE
-)
 
 _FRAGMENT_TOL = r"Optimised mass accuracy: (\d*\.?\d+) ppm"
 _PRECURSOR_TOL = r"Recommended MS1 mass accuracy setting: (\d*\.?\d+) ppm"
@@ -64,8 +70,8 @@ _CLEAVAGE_EXC = r"But excluding cuts at (.*)"
 _MISSED_CLEAVAGES = r"Maximum number of missed cleavages set to (\S+)"
 _MAX_MODS = r"Maximum number of variable modifications set to (\S+)"
 _FIXED_MODS_1 = r"(.*) enabled as a fixed modification"
-_FIXED_MODS_2 = r"Modification (.* with mass delta \S+ at \S+) will be considered as fixed"
-_VAR_MODS = r"Modification (.* with mass delta \S+ at \S+) will be considered as variable"
+_FIXED_MODS_2 = r"Modification (.*) with mass delta \d+\.*\d* at .+ will be considered as fixed"
+_VAR_MODS = r"Modification (.*) with mass delta \d+\.*\d* at .+ will be considered as variable"
 _QUANT_MODE = r"(.*?) quantification mode"
 _PROTEIN_INFERENCE = r"Implicit protein grouping: (.*);"
 _NORMALISATION_DISABLED = r"(Normalisation disabled)"
@@ -322,36 +328,7 @@ def _extract_modifications(
     mods = [
         match.group(1).rstrip("\n") for regex in regexes for match in re.finditer(regex, joined)
     ]
-    return _modifications(mods, mod_type)
-
-
-def _modifications(labels: list[str], mod_type: ModType) -> list[SearchedModification]:
-    """Resolve DIA-NN modification labels, one token per site."""
-    return modifications((token for label in labels for token in _mod_tokens(label)), mod_type)
-
-
-def _mod_tokens(label: str) -> list[str]:
-    """Convert one DIA-NN label into ``Site[UNIMOD:n]`` tokens.
-
-    Labels are a cfg-log line (``UniMod:1 with mass delta 42.0106 at *n``), a command-line
-    form (``unimod4``, ``UniMod:21/79.966331/STY``) or a descriptive name (``Oxidation (M)``).
-    A label without a known UniMod accession passes through unchanged.
-    """
-    label = label.strip()
-    site: str | None = None
-    if (log := _LOG_MOD_RE.match(label)) is not None:
-        label, site = log["name"], log["site"]
-    unimod = _UNIMOD_RE.match(label)
-    accession = unimod["accession"] if unimod else _DESCRIPTIVE_TO_UNIMOD.get(label)
-    if accession is None:
-        return [label]
-    site = site or (unimod["site"] if unimod else None) or _UNIMOD_DEFAULT_SITE.get(accession)
-    if not site:
-        return [label]
-    identity = f"UNIMOD:{accession}"
-    if site in _SITE_MAP:
-        return [f"{_SITE_MAP[site]}[{identity}]"]
-    return [f"{residue}[{identity}]" for residue in site]
+    return mapped_modifications(mods, MODIFICATION_MAPPING, mod_type)
 
 
 def _protein_inference(cmd_dict: dict[str, _CommandValue]) -> str:
@@ -444,10 +421,12 @@ def _from_cmdline_arguments(cmd_dict: dict[str, _CommandValue]) -> DiannParamete
         out["ident_fdr_psm"] = number(q_value[0], "DIA-NN", "--qvalue")
     fixed = _arguments(cmd_dict, "mod")
     if fixed is not None:
-        out["fixed_mods"] = _modifications(fixed, ModType.fixed)
+        out["fixed_mods"] = mapped_modifications(fixed, MODIFICATION_MAPPING, ModType.fixed)
     variable = _arguments(cmd_dict, "var-mod")
     if variable is not None:
-        out["variable_mods"] = _modifications(variable, ModType.variable)
+        out["variable_mods"] = mapped_modifications(
+            variable, MODIFICATION_MAPPING, ModType.variable
+        )
     for option, tolerance_field in _TOLERANCE_OPTIONS:
         values = _arguments(cmd_dict, option)
         if values is not None:
