@@ -98,6 +98,9 @@ _VENDOR_MASS_TO_MOD = {
     10.008269: "Label:13C(6)15N(4)",
 }
 _MASS_TOLERANCE = 0.001
+_SITE_RE = re.compile(r"([nc\[\]]?)([A-Z^*])")
+"""One MSFragger variable-modification site: an optional terminus code and a residue."""
+_TERMINUS = {"n": "N-term", "c": "C-term", "[": "Protein N-term", "]": "Protein C-term"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,9 +141,13 @@ class ChargeRange:
     maximum: int | None
 
 
-def _lookup_mod_name(mass: float, source_token: str) -> str:
-    """Resolve a display name, preserving the source mass when it is unknown."""
-    canonical = UNIMOD_REGISTRY.find_by_mass(mass, tolerance=_MASS_TOLERANCE)
+def _lookup_mod_name(mass: float, source_token: str, residue: str | None = None) -> str:
+    """Resolve a display name, preserving the source mass when it is unknown.
+
+    ``residue`` picks the residue's own entry where several share the mass: -17.0265 on Q is
+    Gln->pyro-Glu, on C Ammonia-loss.
+    """
+    canonical = UNIMOD_REGISTRY.find_by_mass(mass, tolerance=_MASS_TOLERANCE, residue=residue)
     if isinstance(canonical, UnimodMatch):
         return canonical.entry.name
     vendor = lookup_mass_mod(mass, _VENDOR_MASS_TO_MOD, tol=_MASS_TOLERANCE)
@@ -166,17 +173,17 @@ def _parse_fixed_mods(raw: str) -> list[SearchedModification]:
         mass = number(mass_str, _SOFTWARE, "msfragger.table.fix-mods")
         if abs(mass) < _MASS_TOLERANCE:
             continue
-        mod_name = _lookup_mod_name(mass, mass_str)
         residue_match = re.match(r"^([A-Z])\s*\(", residue_desc)
         if residue_match:
             residue = residue_match.group(1)
         elif "N-Term" in residue_desc:
-            residue = "N-term"
+            residue = "Protein N-term" if "Protein" in residue_desc else "N-term"
         elif "C-Term" in residue_desc:
-            residue = "C-term"
+            residue = "Protein C-term" if "Protein" in residue_desc else "C-term"
         else:
             residue = residue_desc
-        results.append(f"{residue}[{mod_name}]")
+        residue_letter = residue_match.group(1) if residue_match else None
+        results.append(f"{residue}[{_lookup_mod_name(mass, mass_str, residue_letter)}]")
     return modifications(results, ModType.fixed)
 
 
@@ -184,7 +191,8 @@ def _parse_variable_mods(raw: str) -> list[SearchedModification]:
     """Parse MSFragger variable modifications string into ProForma-like format.
 
     Input format: ``mass,residue,active,max_occurrences`` entries separated by ``; ``.
-    Special residue notations: ``[^`` = protein N-term, ``nX`` = peptide N-term of residue X.
+    A site is a residue letter, or ``n``/``c`` (peptide N/C-term) or ``[``/``]`` (protein
+    N/C-term) followed by a residue or ``^``/``*`` (any residue): ``[^``, ``nQnC``, ``c^``.
     """
     results: list[str] = []
     for entry in raw.split("; "):
@@ -197,18 +205,17 @@ def _parse_variable_mods(raw: str) -> list[SearchedModification]:
         mass = number(mass_str, _SOFTWARE, "msfragger.table.var-mods")
         if abs(mass) < _MASS_TOLERANCE:
             continue
-        mod_name = _lookup_mod_name(mass, mass_str)
-        if residue_field == "[^":
-            results.append(f"N-term[{mod_name}]")
-        elif residue_field.startswith("n"):
-            aa_residues = re.findall(r"n([A-Z])", residue_field)
-            if aa_residues:
-                for aa in aa_residues:
-                    results.append(f"N-term {aa}[{mod_name}]")
-            else:
-                results.append(f"N-term[{mod_name}]")
-        else:
-            results.append(f"{residue_field}[{mod_name}]")
+        tokens = _SITE_RE.findall(residue_field)
+        if "".join(prefix + residue for prefix, residue in tokens) != residue_field:
+            results.append(f"{residue_field}[{_lookup_mod_name(mass, mass_str)}]")
+            continue
+        for prefix, residue in tokens:
+            if residue in "^*":
+                results.append(f"{_TERMINUS[prefix]}[{_lookup_mod_name(mass, mass_str)}]")
+                continue
+            mod_name = _lookup_mod_name(mass, mass_str, residue)
+            site = f"{_TERMINUS[prefix]} {residue}" if prefix else residue
+            results.append(f"{site}[{mod_name}]")
     return modifications(results, ModType.variable)
 
 

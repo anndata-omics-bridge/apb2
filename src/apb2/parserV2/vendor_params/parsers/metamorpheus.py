@@ -36,6 +36,33 @@ _TERMINI = {
     "(Pep C-Term)": "C-term",
 }
 
+# mzLib places these on a terminus, which the "{name} on {residue}" spec does not say
+# (mzLib/Omics/Resources/Mods.txt: "N-terminal." = protein, "Peptide N-terminal." = peptide).
+# "Methylation on X" is left out: mzLib defines it at both protein termini.
+_TERMINAL_MODS = {
+    "Acetylation on X": "Protein N-term",
+    "Glu to PyroGlu on Q": "Protein N-term",
+    "Ammonia loss on C": "N-term",
+    "Water Loss on E": "N-term",
+    "Carbamyl on X": "N-term",
+    "Amidation on X": "C-term",
+    "Propionamidation on X": "N-term",
+    "Carboxymethylation on X": "N-term",
+    "Carbamidomethyl on X": "N-term",
+    "Formylation on X": "N-term",
+    "Ethylation on X": "N-term",
+    "Succinylation on X": "Protein N-term",
+    "Myristoylation on G": "Protein N-term",
+    "Carbon Adduct on X": "N-term",
+    "H-2 on M": "N-term",
+}
+# MetaMorpheus names whose Unimod identity depends on the residue.
+_RESIDUE_NAMES = {
+    "Glu to PyroGlu on Q": "Gln->pyro-Glu",
+    "Water Loss on E": "Glu->pyro-Glu",
+    "Ammonia loss on C": "Ammonia-loss",
+}
+
 
 class _VendorModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -125,16 +152,21 @@ def _homogenize_mod(mod_str: str) -> str:
         ``Carbamidomethyl on C`` -> ``C[Carbamidomethyl]``
         ``Acetylation on X (Prot N-Term)`` -> ``Protein N-term[Acetylation]``
         ``Oxidation on M`` -> ``M[Oxidation]``
+        ``Acetylation on X`` -> ``Protein N-term[Acetylation]`` (mzLib's terminus)
+        ``Ammonia loss on C`` -> ``N-term C[Ammonia-loss]``
     """
     mod_str = mod_str.strip()
     if " on " not in mod_str:
         return mod_str
-    name, residue_part = mod_str.split(" on ", 1)
-    residue_part = residue_part.strip()
+    name, residue_part = (part.strip() for part in mod_str.split(" on ", 1))
     for qualifier, target in _TERMINI.items():
         if qualifier in residue_part:
             return f"{target}[{name}]"
-    return f"{residue_part}[{name}]"
+    name = _RESIDUE_NAMES.get(mod_str, name)
+    terminus = _TERMINAL_MODS.get(mod_str)
+    if terminus is None:
+        return f"{residue_part}[{name}]"
+    return f"{terminus}[{name}]" if residue_part == "X" else f"{terminus} {residue_part}[{name}]"
 
 
 def _parse_modifications(mods: str, mod_type: ModType) -> list[SearchedModification]:
