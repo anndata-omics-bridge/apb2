@@ -1,6 +1,6 @@
 {
   "schema_version": "0.11",
-  "file_version": "7",
+  "file_version": "8",
   "software_name": "FragPipe",
   "software_version_pattern": "^2[2-5]\\.",
   "hierarchy": "lfq",
@@ -13,7 +13,7 @@
           "var": {"type": "string", "required": true, "per_feature": "first"},
           "layers": {"encoding_mode": "numeric", "type": "number", "required": false}
         },
-        "sample_pattern": "(?P<sample>.+?)(?:_[12])?"
+        "sample_pattern": "(?P<sample>.+)"
       },
       "levels": {
         "peptidoform_ion": {
@@ -150,7 +150,7 @@
           "var": {"type": "string", "required": true, "per_feature": "first"},
           "layers": {"encoding_mode": "numeric", "type": "number", "required": false}
         },
-        "sample_pattern": "(?P<sample>.+?)(?:_[12])?"
+        "sample_pattern": "(?P<sample>.+)"
       },
       "levels": {
         "peptidoform": {

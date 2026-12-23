@@ -144,6 +144,47 @@ def test_a_fragdia_table_needs_a_fragpipe_25_workflow(workflow: str) -> None:
         ParseRuleCompiler.detect(_sample(PRECURSOR), PARAMS / workflow)
 
 
+@pytest.mark.parametrize(
+    ("key", "table", "level"),
+    [
+        pytest.param(ION, "combined_ion.tsv", "peptidoform_ion", id="ions"),
+        pytest.param(
+            MODIFIED_PEPTIDE, "combined_modified_peptide.tsv", "peptidoform", id="modified peptides"
+        ),
+    ],
+)
+def test_an_ionquant_sample_name_keeps_its_replicate_number(
+    tmp_path: Path, key: str, table: str, level: QuantificationLevel
+) -> None:
+    """``IDHmut_1`` and ``IDHmut_2`` are two samples, not two halves of ``IDHmut``."""
+    source = _sample(key)
+    text = (
+        gzip.decompress(source.read_bytes()).decode()
+        if source.suffix == ".gz"
+        else source.read_text(encoding="utf-8")
+    )
+    header, _, rows = text.partition("\n")
+    columns = header.split("\t")
+    suffix = " Spectral Count"
+    runs = [column.removesuffix(suffix) for column in columns if column.endswith(suffix)]
+    names = [f"{'IDHmut' if i < 2 else f'WT{i}'}_{i % 2 + 1}" for i in range(len(runs))]
+    renamed = [
+        next(
+            (
+                name + column[len(run) :]
+                for run, name in zip(runs, names, strict=True)
+                if column.startswith(f"{run} ")
+            ),
+            column,
+        )
+        for column in columns
+    ]
+    path = tmp_path / table
+    path.write_text("\t".join(renamed) + "\n" + rows, encoding="utf-8")
+
+    assert _parsed(path, level).obs.frame["sample"].to_list() == names
+
+
 def test_the_committed_fragdia_sample_keeps_run_names_and_reports_no_decoy() -> None:
     """Without an ``Is Decoy`` column FragDIA wrote targets only."""
     level = _parsed(_sample(PRECURSOR), "peptidoform_ion")

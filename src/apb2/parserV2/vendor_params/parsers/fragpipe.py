@@ -147,13 +147,6 @@ _VERSION_LINE = re.compile(r"^#\s*(?P<tool>\S.*?)\s+version\s+(?P<version>\S.*?)
 # What FragPipe writes as the version of a tool that is not installed.
 _NOT_INSTALLED = frozenset({"n/a", "na", "null", "none"})
 
-_DIANN_QUANT = {
-    1: "Any LC (high accuracy)",
-    2: "Any LC (high precision)",
-    3: "Robust LC (high accuracy)",
-    4: "Robust LC (high precision)",
-}
-
 # FragPipe 25 writes the index of the entry chosen in each drop-down of its DIA-NN panel. It
 # runs DIA-NN 1.9 and later with ``diann.quantification-strategy-2`` and older DIA-NN with
 # ``diann.quantification-strategy``, and always writes both.
@@ -459,16 +452,10 @@ class DiannEngine:
 
     def quantification(self) -> Quantification:
         """DIA-NN's match-between-runs switch and the strategy its version runs with."""
-        older = _version_numbers(self.version)
-        if older is not None and older < _DIANN_QUANTUMS_VERSION:
-            method = _chosen_label(
-                self.values.text("diann.quantification-strategy"), _DIANN_LC_STRATEGY
-            )
-        else:
-            method = _chosen_label(
-                self.values.text("diann.quantification-strategy-2"), _DIANN_QUANTUMS_STRATEGY
-            )
-        return Quantification(match_between_runs=self.values.switch("diann.mbr"), method=method)
+        return Quantification(
+            match_between_runs=self.values.switch("diann.mbr"),
+            method=_diann_method(self.values, self.version),
+        )
 
     def normalization(self) -> str | None:
         """DIA-NN's normalization, which ``diann.cmd-opts`` can change while the switch is on."""
@@ -722,22 +709,18 @@ def _workflow_identification(values: WorkflowValues, uses_diann: bool) -> Identi
     )
 
 
-def _workflow_quantification(values: WorkflowValues, uses_diann: bool) -> Quantification | None:
+def _workflow_quantification(
+    values: WorkflowValues, uses_diann: bool, diann_version: str | None
+) -> Quantification | None:
     """Read the workflow's quantification stage, or ``None`` when it declares none."""
     if values["quantitation.run-label-free-quant"] == "true":
         return Quantification(match_between_runs=bool(values.integer("ionquant.mbr")), method=None)
     if not uses_diann:
         return None
     options = values.get("diann.fragpipe.cmd-opts", values.get("diann.cmd-opts", ""))
-    strategy = values.integer("diann.quantification-strategy")
-    if strategy not in _DIANN_QUANT:
-        raise ParamsError(
-            f"FragPipe diann.quantification-strategy must be one of {sorted(_DIANN_QUANT)}, "
-            f"not {strategy}"
-        )
     return Quantification(
         match_between_runs="--reanalyse" in options,
-        method=_DIANN_QUANT[strategy],
+        method=_diann_method(values, diann_version),
     )
 
 
@@ -776,7 +759,7 @@ def _legacy_settings(
     """Read a FragPipe 24 or earlier workflow: MSFragger, then IonQuant or DIA-NN."""
     uses_diann = values["diann.run-dia-nn"] == "true"
     fdrs = _workflow_identification(values, uses_diann)
-    quantification = _workflow_quantification(values, uses_diann)
+    quantification = _workflow_quantification(values, uses_diann, workflow.diann_version)
     charge_range = _workflow_charge_range(values)
     digest_mass_lo = values.number("msfragger.misc.fragger.digest-mass-lo")
     digest_mass_hi = values.number("msfragger.misc.fragger.digest-mass-hi")
@@ -829,6 +812,14 @@ def _chosen_label(value: str | None, labels: dict[int, str]) -> str | None:
     if value is None or not value.isdigit():
         return value
     return labels.get(int(value), value)
+
+
+def _diann_method(values: WorkflowValues, version: str | None) -> str | None:
+    """The quantification strategy DIA-NN ran with, which depends on its version."""
+    numbers = _version_numbers(version)
+    if numbers is not None and numbers < _DIANN_QUANTUMS_VERSION:
+        return _chosen_label(values.text("diann.quantification-strategy"), _DIANN_LC_STRATEGY)
+    return _chosen_label(values.text("diann.quantification-strategy-2"), _DIANN_QUANTUMS_STRATEGY)
 
 
 def _option_arguments(options: str) -> list[str]:

@@ -85,6 +85,34 @@ def test_fragpipe_exposes_embedded_diann_quantification_version() -> None:
     assert params.quantification_software_version == "1.8.2 beta 8"
 
 
+@pytest.mark.parametrize(
+    ("diann_version", "strategy", "strategy_2", "method"),
+    [
+        ("1.8.2 beta 8", "0", "2", "Any LC (high accuracy)"),
+        ("1.8.2 beta 8", "1", "2", "Any LC (high precision)"),
+        ("1.8.2 beta 8", "2", "2", "Robust LC (high accuracy)"),
+        ("1.8.2 beta 8", "3", "2", "Robust LC (high precision)"),
+        ("1.8.2 beta 8", "7", "2", "7"),
+        ("2.6.1", "3", "2", "QuantUMS (high precision)"),
+        ("2.6.1", "3", "QuantUMS (high accuracy)", "QuantUMS (high accuracy)"),
+    ],
+)
+def test_fragpipe_24_and_earlier_names_the_strategy_diann_ran_with(
+    diann_version: str, strategy: str, strategy_2: str, method: str
+) -> None:
+    """FragPipe counts its drop-down entries from 0; DIA-NN 1.9 and later uses the second one."""
+    folder = diann_version.replace(" ", "_")
+    workflow = _workflow_with(
+        {
+            "fragpipe-config.bin-diann": f"C\\:\\tools\\diann\\{folder}\\win\\DiaNN.exe",
+            "diann.quantification-strategy": strategy,
+            "diann.quantification-strategy-2": strategy_2,
+        }
+    )
+
+    assert extract_params(BytesIO(workflow)).quantification_method == method
+
+
 def test_fragpipe_without_diann_quantification_has_no_embedded_quantifier() -> None:
     params = extract_params(PROTEOBENCH_PARAMS / "fragpipe_v23_noMBR.workflow")
 
@@ -176,11 +204,6 @@ def _workflow_with(changes: dict[str, str | None]) -> bytes:
             _workflow_with({"msfragger.table.var-mods": "heavy,M,true,1"}),
             "msfragger.table.var-mods must be a number",
             id="text variable modification mass",
-        ),
-        pytest.param(
-            _workflow_with({"diann.quantification-strategy": "7"}),
-            "diann.quantification-strategy must be one of",
-            id="unknown quantification strategy",
         ),
         pytest.param(
             _workflow_with({"quantitation.run-label-free-quant": "true", "ionquant.mbr": "yes"}),
