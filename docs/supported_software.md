@@ -15,7 +15,8 @@ This table has one row per packaged rule document.
 | [DIA-NN 1.8/1.9](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v1_8/rules.json) | 1.8.x–1.9.x | `.tsv`, `.txt`, `.parquet` | long | DIA-NN log or captured command/cfg text |
 | [DIA-NN 1.7](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v1_7/rules.json) | 1.0.x–1.7.x | `.tsv` | long | DIA-NN log or captured command/cfg text |
 | [DIA-NN 2](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v2/rules.json) | 2.x | `.parquet` | long | DIA-NN log or captured command/cfg text |
-| [FragPipe](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/rules.json) | 22.x or 23.x | `.tsv` | wide | `fragpipe.workflow` |
+| [FragPipe](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/rules.json) | 22.x to 25.x | `combined_ion.tsv`, `combined_modified_peptide.tsv` | wide | `fragpipe.workflow` |
+| [FragPipe FragDIA](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/v25_fragdia/rules.json) | 25.x | `combined_precursor.tsv` | wide | `fragpipe.workflow` |
 | [i2MassChroQ](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/i2masschroq/rules.json) | 1.x | `.tsv`, `.txt` | long | i2MassChroQ parameter TSV |
 | [MaxQuant](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/maxquant_wide/rules.json) | 1.5.x, 1.6.x, or 2.x | `evidence.txt`, `modificationSpecificPeptides.txt`, `peptides.txt`, `proteinGroups.txt` | long / wide | `mqpar.xml` |
 | [MetaMorpheus](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/metamorpheus/rules.json) | 1.x | `AllQuantifiedPeaks.tsv` (`.tsv`) | long | one TOML settings file plus one version-text file |
@@ -48,7 +49,8 @@ A check mark means that the linked rule document can convert that level. APB2 re
 | [DIA-NN 1.8/1.9](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v1_8/rules.json) | ✓ | — | — | ✓ | ✓ | ✓ |
 | [DIA-NN 1.7](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v1_7/rules.json) | ✓ | — | — | ✓ | ✓ | ✓ |
 | [DIA-NN 2](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/diann/v2/rules.json) | ✓ | — | — | ✓ | ✓ | — |
-| [FragPipe](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/rules.json) | ✓ | — | — | — | — | — |
+| [FragPipe](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/rules.json) | ✓ | ✓ | — | — | — | — |
+| [FragPipe FragDIA](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/fragpipe/v25_fragdia/rules.json) | ✓ | — | — | — | — | — |
 | [i2MassChroQ](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/i2masschroq/rules.json) | ✓ | — | — | — | — | — |
 | [MaxQuant](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/maxquant_wide/rules.json) | ✓ | ✓ | ✓ | ✓ | — | — |
 | [MetaMorpheus](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/metamorpheus/rules.json) | ✓ | — | — | — | — | — |
@@ -65,6 +67,8 @@ A check mark means that the linked rule document can convert that level. APB2 re
 | [WOMBAT-P](https://github.com/anndata-omics-bridge/apb2/blob/main/src/apb2/parserV2/vendor_parse_rules/documents/wombat/rules.json) | ✓ | ✓ | — | — | — | — |
 
 A WOMBAT-P table holds one of its two levels, and its header decides which: a table with `charge` converts at the peptidoform-ion level, one without at the peptidoform level ([a level's forbidden columns](rule-based.md#a-levels-forbidden-columns)).
+
+A FragPipe table's header decides its rule and level. `combined_ion.tsv` and `combined_modified_peptide.tsv` are IonQuant's: the first has `Charge` and converts at the peptidoform-ion level, the second has `Charges` and converts at the peptidoform level. `combined_precursor.tsv` is written by FragDIA, which FragPipe runs since version 25, and has `Global Precursor Q Value`, which the IonQuant ion table lacks. A FragPipe workflow that quantifies with DIA-NN yields a DIA-NN report, which the DIA-NN rules convert; pass `--software fragpipe` with the workflow.
 
 ## Planned prolfquapp migrations
 

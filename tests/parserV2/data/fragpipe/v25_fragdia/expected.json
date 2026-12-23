@@ -1,0 +1,20 @@
+{
+  "source": "combined_precursor.tsv",
+  "sample": "sample.tsv.gz",
+  "params": [
+    "param_0..workflow"
+  ],
+  "sample_rows": 250,
+  "levels": {
+    "peptidoform_ion": {
+      "observations": 6,
+      "variables": 250,
+      "layers": [
+        "Intensity",
+        "Apex_Retention_Time",
+        "Retention_Time_Start",
+        "Retention_Time_End"
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "source": "combined_modified_peptide.tsv",
+  "sample": "sample.tsv.gz",
+  "params": [
+    "param_0..workflow"
+  ],
+  "sample_rows": 250,
+  "levels": {
+    "peptidoform": {
+      "observations": 6,
+      "variables": 250,
+      "layers": [
+        "Intensity",
+        "MaxLFQ_Intensity",
+        "Spectral_Count",
+        "Match_Type"
+      ]
+    }
+  }
+}

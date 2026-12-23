@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Documented how to request support. Pull requests now test the installed wheel outside the checkout.
+- **FragPipe 25** — FragPipe 25 results convert ([#8](https://github.com/anndata-omics-bridge/apb2/issues/8)). FragPipe rules 7 accept versions 22 to 25 and add `combined_modified_peptide.tsv` at the peptidoform level, with the layers `Intensity`, `MaxLFQ_Intensity`, `Spectral_Count` and `Match_Type`. The new FragPipe FragDIA rules (`fragpipe/v25_fragdia`) convert FragDIA's `combined_precursor.tsv` at the peptidoform-ion level: `n(UniMod:1)` and `C(UniMod:4)` become `[UNIMOD:1]-` and `C[UNIMOD:4]`, decoys are the rows `Is Decoy` flags, and a run keeps its name
+- FragPipe parameters: a FragPipe 25 workflow is read by run type. A DDA workflow reports MSFragger, Philosopher's FDR thresholds and IonQuant's match-between-runs; a DIA workflow reports FragDIA's or DIA-NN's tolerances, q-value thresholds, quantification method and protein inference, the spectral library it searched in `predictors_library`, and `acquisition_method` `DIA`. `quantification_software` is `DIA-NN` only where DIA-NN quantified. Before, a FragPipe 25 workflow raised `ParamsError` for lacking `diann.run-dia-nn`. Workflows of FragPipe 24 and earlier parse as before
 
 - **Spectronaut** — A quantity Spectronaut reports as `NaN` (`FG.Quantity`, `EG.TargetQuantity (Settings)`, `EG.TotalQuantity (Settings)`, `PG.Quantity`) is missing; before, it was stored as a floating-point NaN. Reconvert Spectronaut reports
 - Added `pb_custom_entrapment` for ProteoBench’s four-column Custom entrapment uploads. Use `pb_custom` for quantification.

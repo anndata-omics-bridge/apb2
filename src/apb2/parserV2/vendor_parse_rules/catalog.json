@@ -9,6 +9,7 @@
     {"rule": "diann/v1_8/rules.json", "categories": ["DIA"]},
     {"rule": "diann/v2/rules.json", "categories": ["DDA", "DIA"]},
     {"rule": "fragpipe/rules.json", "categories": ["DDA", "DIA"]},
+    {"rule": "fragpipe/v25_fragdia/rules.json", "categories": ["DIA"]},
     {"rule": "i2masschroq/rules.json", "categories": ["DDA"]},
     {"rule": "maxquant_wide/rules.json", "categories": ["DDA", "DIA"]},
     {"rule": "metamorpheus/rules.json", "categories": ["DDA"]},

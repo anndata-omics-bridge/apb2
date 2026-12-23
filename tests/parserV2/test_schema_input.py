@@ -27,6 +27,7 @@ EXPECTED_EXTENSIONS = {
     "diann/v1_7": [".tsv"],
     "diann/v2": [".parquet"],
     "fragpipe": [".tsv"],
+    "fragpipe/v25_fragdia": [".tsv"],
     "i2masschroq": [".tsv", ".txt"],
     "maxquant_wide": [".txt"],
     "metamorpheus": [".tsv"],

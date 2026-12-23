@@ -95,6 +95,7 @@ _NON_PRIMARY_ABUNDANCE: dict[tuple[str, QuantificationLevel], tuple[str, ...]] =
     ("diann/v1_7", "protein"): ("PG_Quantity", "PG_MaxLFQ"),
     ("diann/v1_7", "gene"): ("Genes_MaxLFQ", "Genes_Quantity"),
     ("diann/v2", "peptidoform_ion"): ("Ms1_Normalised", "Precursor_Quantity", "Ms1_Area"),
+    ("fragpipe", "peptidoform"): ("MaxLFQ_Intensity",),
     ("maxquant_wide", "peptide"): ("LFQ_intensity",),
     ("maxquant_wide", "protein"): ("LFQ_intensity", "iBAQ"),
     ("msangel", "peptidoform_ion"): ("raw_abundance",),
@@ -393,6 +394,7 @@ def test_packaged_integer_measurements_are_exactly_the_declared_counts() -> None
 
     assert actual == {
         ("fragpipe", "peptidoform_ion", "Spectral_Count"),
+        ("fragpipe", "peptidoform", "Spectral_Count"),
         ("maxquant_wide", "peptidoform_ion", "MS_MS_count"),
         ("msangel", "peptidoform_ion", "psm_count"),
         ("msangel", "protein", "psm_count"),
@@ -601,6 +603,10 @@ def test_protein_assignment_names_the_group_not_its_accessions(
         pytest.param("sage", "peptidoform_ion", False, "proteins", id="sage-ion"),
         pytest.param("sage", "peptidoform", True, "proteins", id="sage-peptidoform"),
         pytest.param("fragpipe", "peptidoform_ion", None, "Protein", id="fragpipe-ion"),
+        pytest.param("fragpipe", "peptidoform", None, "Protein", id="fragpipe-peptidoform"),
+        pytest.param(
+            "fragpipe/v25_fragdia", "peptidoform_ion", None, "Protein", id="fragpipe-fragdia-ion"
+        ),
         pytest.param("peaks", "peptidoform_ion", None, "Accession", id="peaks-ion"),
         pytest.param("i2masschroq", "peptidoform_ion", None, "proteins", id="i2masschroq-ion"),
         pytest.param("pb_custom", "peptidoform_ion", None, "Proteins", id="pb-custom-ion"),
@@ -1912,9 +1918,9 @@ def test_both_rule_shapes_are_represented_by_the_packaged_generation() -> None:
     ]
 
     assert sum(isinstance(rule, LongRule) for rule in shapes) == 28
-    assert sum(isinstance(rule, WideRule) for rule in shapes) == 15
+    assert sum(isinstance(rule, WideRule) for rule in shapes) == 17
     modes = [rule.measurements.repeated_cells.mode for rule in shapes]
-    assert modes.count("error") == 21
+    assert modes.count("error") == 23
     assert modes.count("same") == 18
     assert modes.count("keep_best") == 4
     assert modes.count("sum") == 0
