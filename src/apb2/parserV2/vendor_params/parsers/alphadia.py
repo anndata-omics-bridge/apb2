@@ -113,11 +113,21 @@ def _effective_value(value: str) -> str:
     return _ANNOTATION_RE.sub("", value).strip()
 
 
+# AlphaDIA (alphabase) terminus names.
+_TERMINUS = {
+    "Any_N-term": "N-term",
+    "Any_C-term": "C-term",
+    "Protein_N-term": "Protein N-term",
+    "Protein_C-term": "Protein C-term",
+}
+
+
 def _homogenize_mods(mod_string: str | None, mod_type: ModType) -> list[SearchedModification]:
     """Render AlphaDIA ``Name@Residue`` tokens in APB's ProForma-like notation.
 
     ``Oxidation@M`` -> ``M[Oxidation]``;
-    ``Acetyl@Protein_N-term`` -> ``Protein N-term[Acetyl]``.
+    ``Acetyl@Protein_N-term`` -> ``Protein N-term[Acetyl]``;
+    ``Gln->pyro-Glu@Q^Any_N-term`` -> ``N-term Q[Gln->pyro-Glu]``.
     """
     if mod_string is None:
         return []
@@ -127,8 +137,11 @@ def _homogenize_mods(mod_string: str | None, mod_type: ModType) -> list[Searched
         if not token:
             continue
         if "@" in token:
-            name, residue = token.split("@", 1)
-            out.append(f"{residue.replace('_', ' ')}[{name}]")
+            name, site = token.split("@", 1)
+            residue, _, terminus = site.rpartition("^")
+            terminus = terminus.replace(" ", "_")
+            terminus = _TERMINUS.get(terminus, terminus.replace("_", " "))
+            out.append(f"{terminus} {residue}[{name}]" if residue else f"{terminus}[{name}]")
         else:
             out.append(token)
     return modifications(out, mod_type)

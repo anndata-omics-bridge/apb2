@@ -21,8 +21,9 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     symmetric_tolerance,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
+from apb2.parserV2.vendor_params.parsers.shared.unimod import UNIMOD_REGISTRY, UnimodMatch
 
-# Sage uses "[" for N-terminal and "]" for C-terminal modifications.
+# Sage terminus codes: "[" / "]" protein N/C-term, "^" / "$" peptide N/C-term.
 RESIDUE_MAP = {"[": "Protein N-term", "]": "Protein C-term", "^": "N-term", "$": "C-term"}
 
 
@@ -80,25 +81,35 @@ def _tolerance(declared: dict[str, tuple[float, float]]) -> MassTolerance:
 
 
 def _static_mods(mods: dict[str, int | float], mod_type: ModType) -> list[SearchedModification]:
-    """Resolve Sage ``static_mods`` ({residue: mass})."""
-    return modifications(
-        (f"{RESIDUE_MAP.get(residue, residue)}[{mass}]" for residue, mass in mods.items()),
-        mod_type,
-    )
+    """Resolve Sage ``static_mods`` ({site: mass})."""
+    return modifications((_mod_token(site, mass) for site, mass in mods.items()), mod_type)
 
 
 def _variable_mods(
     mods: dict[str, list[int | float]], mod_type: ModType
 ) -> list[SearchedModification]:
-    """Resolve Sage ``variable_mods`` ({residue: [masses]})."""
+    """Resolve Sage ``variable_mods`` ({site: [masses]})."""
     return modifications(
-        (
-            f"{RESIDUE_MAP.get(residue, residue)}[{mass}]"
-            for residue, masses in mods.items()
-            for mass in masses
-        ),
-        mod_type,
+        (_mod_token(site, mass) for site, masses in mods.items() for mass in masses), mod_type
     )
+
+
+def _mod_token(site: str, mass: float) -> str:
+    """Write one Sage site and mass as a ``Target[Name]`` token.
+
+    A site is a residue (``C``), a terminus (``^``, ``[``) or a terminus and residue (``^Q``,
+    ``[M``). Sage writes masses at any precision (``42.0``), so the mass matches a registry entry
+    within the precision it was written at, capped at 0.02 Da.
+    """
+    terminus = RESIDUE_MAP.get(site[:1])
+    residue = site[1:] if terminus else site
+    decimals = len(repr(float(mass)).partition(".")[2])
+    tolerance = max(0.001, min(0.5 * 10**-decimals, 0.02))
+    match = UNIMOD_REGISTRY.find_by_mass(mass, tolerance=tolerance, residue=residue or None)
+    name = match.entry.name if isinstance(match, UnimodMatch) else str(mass)
+    if terminus is None:
+        return f"{residue}[{name}]"
+    return f"{terminus} {residue}[{name}]" if residue else f"{terminus}[{name}]"
 
 
 def _enzyme(declared: _Enzyme) -> str:

@@ -7,10 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from apb2.parserV2.search_parameters.model import MassTolerance, ModType, Parameters
+from apb2.parserV2.search_parameters.model import (
+    MassTolerance,
+    ModType,
+    Parameters,
+    SearchedModification,
+)
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     NO_NORMALIZATION,
-    mapped_modifications,
+    modifications,
     number,
     read_lines,
     symmetric_tolerance,
@@ -18,19 +23,51 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     whole_number,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
+from apb2.parserV2.vendor_params.parsers.shared.unimod import UNIMOD_REGISTRY, UnimodMatch
 
 _SOFTWARE = "i2MassChroQ"
 
-_MODIFICATIONS = {
-    "57.02146@C": "C[Carbamidomethyl]",
-    "15.99491@M": "M[Oxidation]",
-    "+42.01056@[": "Protein N-term[Acetyl]",
-    "Acetyl(N-term)": "Protein N-term[Acetyl]",
-    "C:57.021465": "C[Carbamidomethyl]",
-    "M:15.994915": "M[Oxidation]",
-    "^E:-18.010565": "E[Pyro-glu from E]",
-    "^Q:-17.026548": "Q[Pyro-glu from Q]",
+# X!Tandem "quick" options are flags rather than mass shifts.
+_QUICK_MODS = {
+    "Acetyl(N-term)": ["Protein N-term[Acetyl]"],
+    "Pyrolidone(N-term)": ["N-term Q[Gln->pyro-Glu]", "N-term E[Glu->pyro-Glu]"],
 }
+# Terminus markers: X!Tandem ``mass@[`` is the peptide N-term; Sage ``site:mass`` uses ``^``/``$``
+# for peptide and ``[``/``]`` for protein termini. A residue may follow the marker (``^E``).
+_XTANDEM_TERMINUS = {"[": "N-term", "]": "C-term", "^": "N-term", "$": "C-term"}
+_SAGE_TERMINUS = {"[": "Protein N-term", "]": "Protein C-term", "^": "N-term", "$": "C-term"}
+
+
+def _modifications(tokens: list[str], mod_type: ModType) -> list[SearchedModification]:
+    """Resolve X!Tandem ``mass@site`` and Sage ``site:mass`` tokens."""
+    return modifications((out for token in tokens for out in _mod_tokens(token)), mod_type)
+
+
+def _mod_tokens(token: str) -> list[str]:
+    """Write one i2MassChroQ modification as ``Target[Name]`` tokens; unknown ones pass through."""
+    token = token.strip()
+    if token in _QUICK_MODS:
+        return _QUICK_MODS[token]
+    if "@" in token:
+        mass, site = token.split("@", 1)
+        termini = _XTANDEM_TERMINUS
+    elif ":" in token:
+        site, mass = token.split(":", 1)
+        termini = _SAGE_TERMINUS
+    else:
+        return [token]
+    terminus = termini.get(site[:1])
+    residue = site[1:] if terminus else site
+    try:
+        match = UNIMOD_REGISTRY.find_by_mass(float(mass), residue=residue or None)
+    except ValueError:
+        return [token]
+    if not isinstance(match, UnimodMatch):
+        return [token]
+    name = match.entry.name
+    if terminus is None:
+        return [f"{aa}[{name}]" for aa in residue]
+    return [f"{terminus} {residue}[{name}]" if residue else f"{terminus}[{name}]"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,10 +121,14 @@ def _xtandem(values: ExportValues) -> Parameters:
     upper = values.number("spectrum, parent monoisotopic mass error plus")
     fragment = values.number("spectrum, fragment monoisotopic mass error")
     fragment_unit = values["spectrum, fragment monoisotopic mass error units"]
-    fixed = values.tokens("residue, modification mass")
-    variable = values.tokens("residue, potential modification mass")
+    fixed = [t for v in values.tokens("residue, modification mass") for t in v.split(",") if t]
+    variable = [
+        t for v in values.tokens("residue, potential modification mass") for t in v.split(",") if t
+    ]
     if values.get("protein, quick acetyl") == "yes":
         variable.append("Acetyl(N-term)")
+    if values.get("protein, quick pyrolidone") == "yes":
+        variable.append("Pyrolidone(N-term)")
     missed_key = (
         "refine, maximum missed cleavage sites"
         if values.get("refine") == "yes"
@@ -112,8 +153,8 @@ def _xtandem(values: ExportValues) -> Parameters:
         enzyme=values.get("protein, cleavage site"),
         semi_enzymatic=values.get("protein, cleavage semi") == "yes",
         allowed_miscleavages=values.integer(missed_key),
-        fixed_mods=mapped_modifications(fixed, _MODIFICATIONS, ModType.fixed),
-        variable_mods=mapped_modifications(variable, _MODIFICATIONS, ModType.variable),
+        fixed_mods=_modifications(fixed, ModType.fixed),
+        variable_mods=_modifications(variable, ModType.variable),
         max_precursor_charge=values.integer("spectrum, maximum parent charge"),
         abundance_normalization_ions=_normalization(values),
     )
@@ -170,8 +211,8 @@ def _sage(values: ExportValues) -> Parameters:
         allowed_miscleavages=values.integer("sage_database_enzyme_missed_cleavages"),
         min_peptide_length=values.integer("sage_database_enzyme_min_len"),
         max_peptide_length=values.integer("sage_database_enzyme_max_len"),
-        fixed_mods=mapped_modifications(fixed, _MODIFICATIONS, ModType.fixed),
-        variable_mods=mapped_modifications(variable, _MODIFICATIONS, ModType.variable),
+        fixed_mods=_modifications(fixed, ModType.fixed),
+        variable_mods=_modifications(variable, ModType.variable),
         max_mods=values.integer("sage_database_max_variable_mods"),
         min_precursor_charge=minimum,
         max_precursor_charge=maximum,

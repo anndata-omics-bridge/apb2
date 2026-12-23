@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import IO
 
@@ -12,7 +13,6 @@ from apb2.parserV2.vendor_params.parsers.shared.common import (
     load_yaml,
     modifications,
     read_text,
-    split_modifications,
     tolerance_from_text,
 )
 
@@ -55,22 +55,27 @@ class _WombatDocument(_WombatModel):
     params: _WombatParameters
 
 
-def _homogenize_mod_xtandem(mod_str: str) -> str:
+def _split_mods(mods: str) -> list[str]:
+    """Split a WOMBAT-P modification list without splitting a ``Phospho of S,T,Y`` site list."""
+    return [mod.strip() for mod in re.split(r",\s*(?=[^,]* of )", mods) if mod.strip()]
+
+
+def _homogenize_mod_xtandem(mod_str: str) -> list[str]:
     """Convert a WOMBAT-P X!Tandem modification spec to ProForma-like notation.
 
     Format: ``{modname} of {residue}``, e.g. ``Oxidation of M``,
-    ``Acetyl of Protein N-term``.
+    ``Acetyl of Protein N-term``, ``Phospho of S,T,Y`` (one token per residue).
     """
     mod_str = mod_str.strip()
     if " of " not in mod_str:
-        return mod_str
+        return [mod_str]
     name, residue_part = mod_str.split(" of ", 1)
     residue_part = residue_part.strip()
     lower = residue_part.lower()
     for qualifier, target in _TERMINI.items():
         if qualifier in lower:
-            return f"{target}[{name}]"
-    return f"{residue_part.upper()}[{name}]"
+            return [f"{target}[{name}]"]
+    return [f"{residue.strip().upper()}[{name}]" for residue in residue_part.split(",")]
 
 
 def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
@@ -88,11 +93,19 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         enzyme="Trypsin" if parameters.enzyme == "trypsin" else parameters.enzyme,
         allowed_miscleavages=parameters.miscleavages,
         fixed_mods=modifications(
-            (_homogenize_mod_xtandem(mod) for mod in split_modifications(parameters.fixed_mods)),
+            (
+                token
+                for mod in _split_mods(parameters.fixed_mods)
+                for token in _homogenize_mod_xtandem(mod)
+            ),
             ModType.fixed,
         ),
         variable_mods=modifications(
-            (_homogenize_mod_xtandem(mod) for mod in split_modifications(parameters.variable_mods)),
+            (
+                token
+                for mod in _split_mods(parameters.variable_mods)
+                for token in _homogenize_mod_xtandem(mod)
+            ),
             ModType.variable,
         ),
         max_mods=parameters.max_mods,
