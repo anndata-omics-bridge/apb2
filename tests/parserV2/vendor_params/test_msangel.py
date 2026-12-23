@@ -120,3 +120,27 @@ def test_a_missing_or_malformed_field_is_a_params_error(content: bytes, message:
     """An input error, not a KeyError, TypeError or JSON error escaping the parser."""
     with pytest.raises(ParamsError, match=message):
         extract_params(io.BytesIO(content))
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [(None, None), ("NONE", "No normalization"), ("MEDIAN_RATIO", "MEDIAN_RATIO")],
+)
+def test_the_master_map_normalization_is_reported(method: str | None, expected: str | None) -> None:
+    workflow = _workflow()
+    if method is not None:
+        _operations(workflow).append(
+            {
+                "quantitationConfig": {
+                    "lfqConfig": {
+                        "masterMapCreationConfig": {
+                            "normalizationMethod": {"prettyString": method, "value": method}
+                        }
+                    }
+                }
+            }
+        )
+
+    params = extract_params(io.BytesIO(json.dumps(workflow).encode()))
+
+    assert params.abundance_normalization_ions == expected

@@ -17,6 +17,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     homogenize_paren_mods,
     modifications,
     number,
@@ -118,6 +119,22 @@ def _operation_values(
     return search, psm_fdr, min_length
 
 
+def _normalization(operations: list[object]) -> str | None:
+    """Read the master-map normalization, which sets the exported ``abundance_`` columns.
+
+    MSAngel runs no Proline post-processing that would reset them; ``NONE`` means it is off.
+    """
+    for operation in operations:
+        if not isinstance(operation, dict):
+            continue
+        path: object = cast("dict[str, object]", operation).get("quantitationConfig")
+        for key in ("lfqConfig", "masterMapCreationConfig", "normalizationMethod", "value"):
+            path = cast("dict[str, object]", path).get(key) if isinstance(path, dict) else None
+        if isinstance(path, str):
+            return NO_NORMALIZATION if path == "NONE" else path
+    return None
+
+
 def _payload(source: Path | IO[bytes] | IO[str]) -> object:
     try:
         return json.loads(read_text(source))
@@ -158,6 +175,7 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         search_engine=engine,
         ident_fdr_psm=psm_fdr,
         enable_match_between_runs=True,
+        abundance_normalization_ions=_normalization(operations),
         precursor_mass_tolerance=MassTolerance(
             mode="absolute",
             value=values.number("TOL"),

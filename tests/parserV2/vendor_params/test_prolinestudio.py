@@ -205,3 +205,19 @@ def test_a_workbook_that_states_no_version_reads_as_none(make: Build, tmp_path: 
 
     assert params.software_version is None
     assert params.search_engine == "Mascot"
+
+
+@pytest.mark.parametrize(
+    ("switch", "expected"),
+    [("true", "Normalization enabled"), ("false", "No normalization")],
+)
+def test_the_peptide_normalization_switch_is_reported(
+    switch: str, expected: str, tmp_path: Path
+) -> None:
+    make = _row("Quant config", "cross assignment", ("peptide stat apply normalization", switch))
+
+    assert extract_params(make(tmp_path)).abundance_normalization_ions == expected
+
+
+def test_a_workbook_without_the_normalization_row_reports_none(tmp_path: Path) -> None:
+    assert extract_params(_file(TEMPLATE)(tmp_path)).abundance_normalization_ions is None

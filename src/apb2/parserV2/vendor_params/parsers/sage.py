@@ -15,6 +15,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     modifications,
     read_text,
     symmetric_tolerance,
@@ -150,4 +151,5 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         min_precursor_charge=record.precursor_charge[0],
         max_precursor_charge=record.precursor_charge[1],
         enable_match_between_runs=True,
+        abundance_normalization_ions=NO_NORMALIZATION,
     )

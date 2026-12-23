@@ -9,6 +9,7 @@ from typing import IO
 
 from apb2.parserV2.search_parameters.model import MassTolerance, ModType, Parameters
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     mapped_modifications,
     number,
     read_lines,
@@ -114,7 +115,14 @@ def _xtandem(values: ExportValues) -> Parameters:
         fixed_mods=mapped_modifications(fixed, _MODIFICATIONS, ModType.fixed),
         variable_mods=mapped_modifications(variable, _MODIFICATIONS, ModType.variable),
         max_precursor_charge=values.integer("spectrum, maximum parent charge"),
+        abundance_normalization_ions=_normalization(values),
     )
+
+
+def _normalization(values: ExportValues) -> str | None:
+    """Name MCQR's normalization of the exported ``area``, which takes MCQR's ``areanorm``."""
+    method = values.get("mcqr_normalization_method")
+    return NO_NORMALIZATION if method == "no.norm" else method
 
 
 def _sage_fields(values: ExportValues, name: str, count: int) -> list[str]:
@@ -169,6 +177,7 @@ def _sage(values: ExportValues) -> Parameters:
         max_precursor_charge=maximum,
         min_fragment_mz=values.optional_number("sage_database_fragment_min_mz"),
         max_fragment_mz=values.optional_number("sage_database_fragment_max_mz"),
+        abundance_normalization_ions=_normalization(values),
     )
 
 

@@ -184,8 +184,10 @@ class Parameters(_Strict):
     protein_inference: str | None = None
     """The protein inference setting as the software names it."""
     abundance_normalization_ions: str | bool | None = None
-    """The abundance normalization setting as the software reports it: its text, or a
-    Boolean where the file holds an on/off switch."""
+    """The normalization applied to the primary layer's abundances:
+    the tool's method name, ``Normalization enabled`` for an on/off switch, or
+    ``No normalization`` when the primary layer is not normalized. A setting that only changes
+    other outputs does not count."""
     predictors_library: str | None = None
     """Where the spectral library's predicted values come from, as the software reports
     it, such as ``AlphaPeptDeep``."""

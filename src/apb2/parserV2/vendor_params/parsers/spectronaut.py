@@ -15,6 +15,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     automatic_tolerance,
     homogenize_paren_mods,
     modifications,
@@ -78,6 +79,20 @@ def _anchored_value(lines: list[str], term: str) -> str | None:
         if line.startswith(term):
             return re.sub(r"^[\s:,\t]+|[\s:,\t]+$", "", line.removeprefix(term))
     return None
+
+
+def _normalization(lines: list[str]) -> str | None:
+    """Name Spectronaut's cross-run normalization and, when it ran, its strategy.
+
+    Anchored, because "Input Normalization Strategy:" is a different setting.
+    """
+    cross_run = settings_value(lines, "Cross-Run Normalization:")
+    if cross_run == "False":
+        return NO_NORMALIZATION
+    if cross_run != "True":
+        return cross_run
+    strategy = _anchored_value(lines, "Normalization Strategy:")
+    return f"Cross-run ({strategy})" if strategy else "Cross-run"
 
 
 def _required(lines: list[str], term: str) -> str:
@@ -225,5 +240,5 @@ def extract_params(source: _Source) -> Parameters:
         scan_window=settings_value(lines, "XIC IM Extraction Window:"),
         quantification_method=settings_value(lines, "Quantity MS Level:"),
         protein_inference=settings_value(lines, "Inference Algorithm:"),
-        abundance_normalization_ions=settings_value(lines, "Cross-Run Normalization:"),
+        abundance_normalization_ions=_normalization(lines),
     )

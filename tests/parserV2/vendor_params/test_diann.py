@@ -14,7 +14,7 @@ from parserV2.vendor_params import proteobench_params
 PROTEOBENCH_PARAMS = Path(__file__).resolve().parent / "params"
 
 # DIANN_1.7.16 excluded: its checked-in expected CSV predates a code change
-# (charges, abundance_normalization_ions, etc.) and disagrees with what
+# (charges, etc.) and disagrees with what
 # ProteoBench's own parser produces today. APB matches ProteoBench runtime.
 CASES = [
     "DIANN_output_20240229_report.log.txt",
@@ -57,10 +57,7 @@ def test_diann_matches_proteobench(txt_name: str) -> None:
         "scan_window",
         "quantification_method",
         "protein_inference",
-        # abundance_normalization_ions intentionally excluded: ProteoBench's
-        # checked-in expected CSVs predate a code change in extract_params,
-        # so the fixtures disagree with what ProteoBench's parser produces
-        # today. APB matches the current ProteoBench runtime output.
+        "abundance_normalization_ions",
     ]
     mismatches = proteobench_params.compare(params, expected, fields)
     assert not mismatches, f"{txt_name}: " + "; ".join(mismatches)
@@ -291,3 +288,26 @@ def test_a_decimal_cfg_mz_keeps_its_fraction() -> None:
         "Min precursor m/z set to 380", "Min precursor m/z set to 380.5", "DIANN_cfg_settings.txt"
     )
     assert extract_params(io.BytesIO(source)).min_precursor_mz == 380.5
+
+
+@pytest.mark.parametrize(
+    ("flags", "expected"),
+    [
+        ("", "RT-dependent normalization"),
+        (" --no-norm", "No normalization"),
+        (" --global-norm", "Global normalization"),
+        (" --no-rt-norm", "No RT-dependent normalization"),
+        (" --sig-norm", "RT & signal-dep. normalization"),
+        (" --sig-norm --no-norm", "No normalization"),
+    ],
+)
+def test_diann_normalization_flags(flags: str, expected: str) -> None:
+    """Normalization flags alone and combined; ``--no-norm`` wins over the others."""
+    source = (PROTEOBENCH_PARAMS / "DIANN_output_20240229_report.log.txt").read_text()
+    lines = source.splitlines(keepends=True)
+    command = next(i for i, line in enumerate(lines) if line.startswith("diann.exe "))
+    lines[command] = lines[command].rstrip("\n") + flags + "\n"
+
+    params = extract_params(io.StringIO("".join(lines)))
+
+    assert params.abundance_normalization_ions == expected

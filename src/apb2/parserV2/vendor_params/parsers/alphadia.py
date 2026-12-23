@@ -25,6 +25,7 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     automatic_tolerance,
     modifications,
     number,
@@ -50,6 +51,8 @@ _MODIFICATION_DELIMITER = ";"
 
 # AlphaDIA names its protease in lowercase; the canonical display names are APB's.
 _ENZYME_MAP = {"trypsin": "Trypsin", "trypsin/p": "Trypsin/P"}
+
+_DIRECTLFQ_METHODS = frozenset({"directlfq", "varmodel_directlfq"})
 
 
 def _whole(text: str, key: str) -> int:
@@ -80,6 +83,22 @@ def _flag(scalars: dict[str, str], key: str) -> bool | None:
     if text not in {"True", "False"}:
         raise ParamsError(f"AlphaDIA {key} must be True or False, not {value!r}")
     return text == "True"
+
+
+def _normalization(scalars: dict[str, str]) -> str | None:
+    """Name the normalization of the primary layer, directLFQ's precursor intensities.
+
+    ``normalize_lfq`` (up to 2.0) or ``normalize_directlfq`` (from 2.1) switches directLFQ's
+    normalization off; the switch applies only to the directLFQ methods.
+    """
+    switch = scalars.get("normalize_directlfq", scalars.get("normalize_lfq"))
+    stated_method = scalars.get("normalization_method")
+    if switch is None and stated_method is None:
+        return None
+    method = (stated_method or "directlfq").split()[0]
+    if method in _DIRECTLFQ_METHODS and switch is not None and switch.split()[0] == "False":
+        return NO_NORMALIZATION
+    return "DirectLFQ" if method == "directlfq" else method
 
 
 def _clean(line: str) -> str:
@@ -219,4 +238,5 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         max_precursor_charge=charge[1] if charge else None,
         quantification_method="DirectLFQ",
         predictors_library="AlphaPeptDeep",
+        abundance_normalization_ions=_normalization(scalars),
     )

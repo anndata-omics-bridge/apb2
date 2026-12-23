@@ -70,6 +70,7 @@ def test_fragpipe_matches_proteobench(workflow_name: str) -> None:
         "enable_match_between_runs",
         "min_precursor_charge",
         "protein_inference",
+        "abundance_normalization_ions",
     ]
     mismatches = proteobench_params.compare(params, expected, fields)
     assert not mismatches, f"{workflow_name}: " + "; ".join(mismatches)
@@ -419,7 +420,10 @@ def test_fragpipe_25_reads_the_version_a_built_in_workflow_was_saved_with() -> N
         pytest.param(
             V25_DDA,
             {"ionquant.normalization": "0", "quantitation.run-label-free-quant": "false"},
-            {"abundance_normalization_ions": False, "enable_match_between_runs": None},
+            {
+                "abundance_normalization_ions": "No normalization",
+                "enable_match_between_runs": None,
+            },
             id="DDA without label-free quantification",
         ),
         pytest.param(

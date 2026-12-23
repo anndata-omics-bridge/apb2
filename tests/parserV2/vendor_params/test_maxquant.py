@@ -186,3 +186,10 @@ def test_the_grammar_hint_appears_only_when_the_grammar_was_guessed(
 
     assert "no maxMissedCleavages field" in str(raised.value)
     assert (GRAMMAR_HINT in str(raised.value)) is hinted
+
+
+def test_maxquant_scored_intensity_is_not_normalized() -> None:
+    """evidence.txt Intensity, the primary layer, is untouched by MaxLFQ normalization."""
+    params = extract_params(PROTEOBENCH_PARAMS / "mqpar_MQ2.1.3.0_noMBR.xml")
+
+    assert params.abundance_normalization_ions == "No normalization"

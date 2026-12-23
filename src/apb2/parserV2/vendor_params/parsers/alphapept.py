@@ -123,4 +123,6 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         min_precursor_charge=features.iso_charge_min,
         max_precursor_charge=features.iso_charge_max,
         enable_match_between_runs=workflow.match,
+        # The primary layer ms1_int_sum_apex_dn is the output of AlphaPept's delayed normalization.
+        abundance_normalization_ions="Delayed normalization",
     )

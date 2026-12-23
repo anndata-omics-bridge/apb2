@@ -178,3 +178,29 @@ def test_a_whole_number_written_as_a_decimal_is_read() -> None:
     """``1.0`` missed cleavages is one; only a fraction is an error."""
     params = extract_params(io.BytesIO(_log_with("missed_cleavages: 1", "missed_cleavages: 1.0")))
     assert params.allowed_miscleavages == 1
+
+
+@pytest.mark.parametrize(
+    ("replace", "expected"),
+    [
+        (None, "DirectLFQ"),
+        (
+            ("normalize_lfq: True", "normalize_lfq: False [user defined, default: True]"),
+            "No normalization",
+        ),
+        (
+            ("normalize_lfq: True", "normalize_lfq: False\nnormalization_method: quantselect"),
+            "quantselect",
+        ),
+    ],
+    ids=["directlfq normalized", "switched off", "not a directLFQ method"],
+)
+def test_the_directlfq_normalization_switch_is_reported(
+    replace: tuple[str, str] | None, expected: str
+) -> None:
+    text = FIXTURE.read_text(encoding="utf-8")
+    if replace is not None:
+        assert replace[0] in text
+        text = text.replace(replace[0], replace[1])
+
+    assert extract_params(io.StringIO(text)).abundance_normalization_ions == expected

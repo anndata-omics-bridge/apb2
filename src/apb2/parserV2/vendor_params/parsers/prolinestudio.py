@@ -14,12 +14,14 @@ from apb2.parserV2.search_parameters.model import ModType, Parameters, SearchedM
 from apb2.parserV2.vendor_params.parsers.shared.common import (
     homogenize_paren_mods,
     modifications,
+    normalization_switch,
     number,
     tolerance_from_text,
 )
 from apb2.parserV2.vendor_params.parsers.shared.errors import ParamsError
 
 _SOFTWARE = "ProlineStudio"
+_PEPTIDE_NORMALIZATION = "peptide stat apply normalization"
 
 
 def _unique(frame: pd.DataFrame, name: str) -> object:
@@ -74,6 +76,15 @@ def _version(source: Path | IO[bytes] | IO[str]) -> str | None:
     if "version" not in statistics.index:
         return None
     return str(_unique(statistics, "version"))
+
+
+def _normalization(quant: pd.DataFrame) -> str | None:
+    """Read the peptide normalization switch, which rescales the ``abundance_`` columns."""
+    labels = [str(label).strip() for label in quant.index]
+    if _PEPTIDE_NORMALIZATION not in labels:
+        return None
+    value = str(quant.iloc[labels.index(_PEPTIDE_NORMALIZATION), 0]).strip().lower()
+    return normalization_switch(value == "true")
 
 
 def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
@@ -132,4 +143,5 @@ def extract_params(source: Path | IO[bytes] | IO[str]) -> Parameters:
         variable_mods=_mods(_unique(search, "variable_ptms"), ModType.variable),
         min_precursor_charge=min(charges),
         max_precursor_charge=max(charges),
+        abundance_normalization_ions=_normalization(quant),
     )

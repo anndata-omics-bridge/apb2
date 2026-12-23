@@ -28,10 +28,13 @@ from apb2.parserV2.search_parameters.model import (
     SearchedModification,
 )
 from apb2.parserV2.vendor_params.parsers.shared.common import (
+    NO_NORMALIZATION,
     MassModificationMatch,
     automatic_tolerance,
+    diann_normalization,
     lookup_mass_mod,
     modifications,
+    normalization_switch,
     number,
     read_text,
     symmetric_tolerance,
@@ -291,7 +294,7 @@ class RunSettings:
     precursors: PrecursorRange
     min_fragment_mz: float | None
     protein_inference: str | None
-    abundance_normalization: bool | None
+    abundance_normalization: str | None
     predictors_library: str | None
 
 
@@ -332,8 +335,8 @@ class DiaEngine(Protocol):
         """The engine's match-between-runs switch and quantification method."""
         ...
 
-    def normalization(self) -> bool | None:
-        """Whether the engine normalizes intensities across runs."""
+    def normalization(self) -> str | None:
+        """The normalization the engine applies to intensities across runs."""
         ...
 
     def protein_inference(self, library: Library) -> str | None:
@@ -386,9 +389,10 @@ class FragDiaEngine:
             match_between_runs=self.values.switch("fragdia.two-pass"), method=method
         )
 
-    def normalization(self) -> bool | None:
-        """Whether FragDIA normalizes intensities across runs."""
-        return self.values.switch("fragdia.normalization")
+    def normalization(self) -> str | None:
+        """FragDIA's normalization switch, which names no method."""
+        enabled = self.values.switch("fragdia.normalization")
+        return None if enabled is None else normalization_switch(enabled)
 
     def protein_inference(self, library: Library) -> str | None:
         """FragDIA's own inference, unless ``fragdia.cmd-opts`` switches it off.
@@ -463,9 +467,14 @@ class DiannEngine:
             )
         return Quantification(match_between_runs=self.values.switch("diann.mbr"), method=method)
 
-    def normalization(self) -> bool | None:
-        """Whether DIA-NN normalizes intensities across runs."""
-        return self.values.switch("diann.diann-normalize-intensity")
+    def normalization(self) -> str | None:
+        """DIA-NN's normalization, which ``diann.cmd-opts`` can change while the switch is on."""
+        enabled = self.values.switch("diann.diann-normalize-intensity")
+        if enabled is None:
+            return None
+        if not enabled:
+            return NO_NORMALIZATION
+        return _diann_options_normalization(self.values.get("diann.cmd-opts", ""))
 
     def protein_inference(self, library: Library) -> str | None:
         """DIA-NN's inference where FragPipe asks for it, else the library's proteins.
@@ -725,6 +734,22 @@ def _workflow_quantification(values: WorkflowValues, uses_diann: bool) -> Quanti
     )
 
 
+def _diann_options_normalization(options: str) -> str:
+    """Name the normalization DIA-NN applies with these command-line options."""
+    return diann_normalization(token.removeprefix("--") for token in options.split())
+
+
+def _workflow_normalization(values: WorkflowValues, uses_diann: bool) -> str | None:
+    """Name the normalization of the quantification stage, or ``None`` when none is declared."""
+    if values["quantitation.run-label-free-quant"] == "true":
+        return normalization_switch(values["ionquant.normalization"] != "0")
+    if not uses_diann:
+        return None
+    return _diann_options_normalization(
+        values.get("diann.fragpipe.cmd-opts", values.get("diann.cmd-opts", ""))
+    )
+
+
 def _workflow_charge_range(values: WorkflowValues) -> ChargeRange:
     """Read the precursor-charge bounds, which the workflow states only when overridden."""
     if values["msfragger.override_charge"] != "true":
@@ -776,7 +801,7 @@ def _legacy_settings(
         ),
         min_fragment_mz=None,
         protein_inference=protein_inference,
-        abundance_normalization=None,
+        abundance_normalization=_workflow_normalization(values, uses_diann),
         predictors_library=None,
     )
 
@@ -1006,7 +1031,9 @@ def _dda_settings(
         precursors=_msfragger_precursors(values),
         min_fragment_mz=None,
         protein_inference=_protein_prophet(values),
-        abundance_normalization=None if normalization is None else normalization != "0",
+        abundance_normalization=(
+            None if normalization is None else normalization_switch(normalization != "0")
+        ),
         predictors_library=None,
     )
 

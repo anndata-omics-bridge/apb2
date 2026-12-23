@@ -42,6 +42,7 @@ def _assert_matches_expected(params: Parameters, expected_csv: Path) -> None:
         "enable_match_between_runs",
         "fixed_mods",
         "variable_mods",
+        "abundance_normalization_ions",
     ]
     mismatches = proteobench_params.compare(params, expected, fields_to_check)
     assert not mismatches, "; ".join(mismatches)
