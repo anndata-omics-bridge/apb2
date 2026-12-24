@@ -30,7 +30,7 @@ make check
 
 ## Add or change a vendor format
 
-Most format support is a rule document, not code. [Add a vendor format](docs/adding_a_format.md) explains how to write a rule, where it lives and how to test it; [what a rule document covers](docs/rule-coverage.md) lists what a rule can and cannot express.
+Most format support is a rule document, not code. To contribute one you need only an installed apb2 and your table: [Contribute a rule](docs/adding_a_format.md#contribute-a-rule) lists the four steps, and the [contribute-parse-rule skill](skills/contribute-parse-rule/SKILL.md) guides an AI agent through them. The maintainers package it. [What a rule document covers](docs/rule-coverage.md) lists what a rule can and cannot express.
 
 ## Pull requests
 

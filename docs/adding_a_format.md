@@ -1,8 +1,19 @@
 # Add a vendor format
 
-A single-table format needs no Python. Debug the rule with `--rule-config` first ([How rules-driven conversion works](rule-based.md)); this page packages it.
+## Contribute a rule
 
-## Checklist
+You need only an installed apb2 and your table. You do not have to clone apb2 or any other repository.
+
+1. Write one `rules.json`; start from the [packaged rule](https://github.com/anndata-omics-bridge/apb2/tree/main/src/apb2/parserV2/vendor_parse_rules/documents) closest to your table. [How rules-driven conversion works](rule-based.md) explains the fields
+2. Run it: `apb2 convert table.tsv peptidoform_ion --rule-config rules.json --output result`
+3. Compare the result with your table
+4. Send the rule, a small sample of the table and the parameter file in an [issue](https://github.com/anndata-omics-bridge/apb2/issues)
+
+The maintainers do the rest. If you work with an AI agent, give it the [contribute-parse-rule skill](https://github.com/anndata-omics-bridge/apb2/blob/main/skills/contribute-parse-rule/SKILL.md), which covers these four steps in detail.
+
+## Package a rule (maintainers)
+
+A single-table format needs no Python. These steps turn a rule that converts with `--rule-config` into a packaged, detected format. Steps 4, 7 and 8 use apb-studio and apb-catalog, cloned next to apb2.
 
 1. Place `rules.json` under `src/apb2/parserV2/vendor_parse_rules/documents/`
 2. Make its header signature unique within the vendor
@@ -245,7 +256,9 @@ vendor=toyquant software_version=2.1
 
 apb-catalog's CSV tables under `src/apb_catalog/data/` list the software versions APB2 has a rule for (`versions.csv`). apb-catalog installs `../apb2`; until it is updated, its `make check` fails `test_versions_match_apb2s_packaged_rules`.
 
-- New version pattern: give it a short label in `VERSION_LABELS` in apb-catalog's `scripts/versions.py`
+- New or changed `software_version_pattern`: a converted result stores the pattern, and apb-catalog looks fields up by it. Widening an existing rule from 22–23 to 22–25 therefore breaks every lookup for that software until apb-catalog follows, so change both together
+- Give the pattern a short label in `VERSION_LABELS` in apb-catalog's `scripts/versions.py` and an example version in `SAMPLE_VERSIONS` in its `scripts/build_bundle.py`
+- Second rule for the same software: entries with version `*` in `fields.csv` now apply to it too. Limit an entry to one version label where the new table lacks its column
 - `make versions`: rewrites `versions.csv` from APB2's packaged rules
 - New vendor: name APB2's columns for it in `apb_alpha` (`fields.csv`) only where an application reads them; other sets need no rows
 - `make docs-tables`: regenerates the Sets page
