@@ -28,7 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "anndata>=0.11",
-    "cyclopts>=3",
+    "cyclopts>=5.2,<6",
     "loguru>=0.7",
     "mudata>=0.4,<1",
     "numpy>=2",
